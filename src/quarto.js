@@ -141,7 +141,7 @@ function fotoReal(url, legenda, W = 360, H = 290) {
 }
 // pôster de verdade: imagem inteira, sem borda
 function posterReal(url) {
-  const c = document.createElement('canvas'); c.width = 541; c.height = 760;
+  const c = document.createElement('canvas'); c.width = 540; c.height = 962;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const g = c.getContext('2d'); g.fillStyle = '#eee'; g.fillRect(0, 0, c.width, c.height);
   const img = new Image(); img.onload = () => { const k = Math.max(c.width / img.width, c.height / img.height), iw = img.width * k, ih = img.height * k; g.drawImage(img, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); tex.needsUpdate = true; }; img.src = url;
@@ -320,7 +320,7 @@ export function montaQuarto(scene, alturaAssento) {
   const teto = new THREE.Mesh(new THREE.PlaneGeometry(LARG, 5), mat(0xefe2c4)); teto.rotation.x = Math.PI / 2; teto.position.set(0, 3.1, 1); scene.add(teto);
 
   // parede do fundo: pôster da novela, fotos da família, relógio, janela
-  const poster = quadro(posterReal('img/poster-novela.jpg'), .62, .87, 0x111111); poster.position.set(.62, 1.72, FUNDO + .02); poster.rotation.z = -.02; scene.add(poster);
+  const poster = quadro(posterReal('img/poster-novela.jpg'), .5, .89, 0x111111); poster.position.set(.62, 1.72, FUNDO + .02); poster.rotation.z = -.02; scene.add(poster);
   const fotos = [['familia-1', 'Jantar de domingo', -.55, 2.02, .03], ['familia-4', 'Na porta de casa', -.98, 1.62, -.04], ['familia-2', 'Meus tesouros', -.42, 1.55, .02], ['familia-3', 'Eu no meu trono', -.9, 1.15, .03], ['familia-5', 'Nosso bairro', .02, 2.18, -.02]];
   for (const [arq, leg, x, y, r] of fotos) { const f = quadro(fotoReal(`img/${arq}.jpg`, leg), .36, .29); f.position.set(x, y, FUNDO + .02); f.rotation.z = r; scene.add(f); }
   const rel = relogio(); rel.position.set(-.08, 2.62, FUNDO + .02); scene.add(rel); q.relogio = rel;
