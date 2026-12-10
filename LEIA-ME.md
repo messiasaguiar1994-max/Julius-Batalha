@@ -49,3 +49,7 @@ As falas prontas ficam em `falas-quarto.js` e a personalidade em `textos.js`.
   (https://sketchfab.com/3d-models/antique-office-desk-536ee7c5cfb94775ae3eff608bd9fecf).
   A licença pede o crédito: ele já aparece na tela inicial do jogo; se quiser, coloque também na bio ou descrição da live.
 - Animações sentado e deitado: Mixamo (Adobe), convertidas para o esqueleto do tio em `public/models/animacoes.json`.
+
+## Música de fundo
+Toca a parte 2 da trilha (`public/sons/musica.mp3`) em loop, bem baixinha (~30% da voz).
+Para mudar o volume, acrescente `?musica=0.2` (mais baixo) ou `?musica=0.4` (mais alto) no endereço. `?musica=0` desliga.

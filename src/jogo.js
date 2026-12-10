@@ -745,3 +745,19 @@ if (CFG.auto && CFG.usuario) iniciar({});
 if (qs.get('teste') === '1') iniciar({ modoTeste: true });
 document.addEventListener('pointerdown', () => { amplifica(); try { actx && actx.resume(); } catch { } });
 window.__tio = tio; window.__acao = fazAcao; window.__gesto = comecaGesto; window.__bocaDbg = () => { const m = tio.malhas.find(m => m.isSkinnedMesh), w = m.geometry.attributes.jawW, c = new Float32Array(w.count * 3); for (let i = 0; i < w.count; i++) { const k = w.getX(i); c[i * 3] = 1; c[i * 3 + 1] = 1 - k; c[i * 3 + 2] = 1 - k; } m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.material.vertexColors = true; m.material.map = null; m.material.needsUpdate = true; }; window.__wig = () => roupaDiva ? [roupaDiva.alturaCabeca.toFixed(3), tio.cabeca.getWorldPosition(new THREE.Vector3()).toArray().map(v => v.toFixed(2)).join(','), ...roupaDiva.pecas.filter(p => p.userData.peruca).map(p => p.getWorldPosition(new THREE.Vector3()).toArray().map(v => v.toFixed(2)).join(',') + (p.visible ? '' : '(oculta)') + ' s' + p.getWorldScale(new THREE.Vector3()).toArray().map(v => v.toFixed(2)).join('/'))] : null; window.__pose = (n, tt) => { tio.estado = 'teste'; trocar(n, .01); const a = tio.acts[n]; a.time = tt < 0 ? a.getClip().duration + tt : tt; a.timeScale = 0; }; window.__tira = tiraCadeira; window.__poe = poeCadeira; window.__pega = (v) => { pega.alvo = v; }; window.__sp = () => [tio.ossos.Spine1.quaternion.toArray().map(x => x.toFixed(2)).join(','), pega.w.toFixed(2), Object.entries(tio.acts).filter(([k, a]) => a.isRunning() && a.getEffectiveWeight() > .01).map(([k, a]) => k + ':' + a.getEffectiveWeight().toFixed(2) + ':' + a.timeScale).join(' ')]; window.__mesa = vaiPraMesa; window.__volta = voltaDaMesa; window.__mi = () => mesaInfo; window.__pesos = () => Object.entries(tio.acts).filter(([k, a]) => a.getEffectiveWeight() > .01).map(([k, a]) => k + ':' + a.getEffectiveWeight().toFixed(2) + (a.isRunning() ? '' : '(parado)')); window.__clipe = (n) => { tio.estado = 'teste'; gestoAtual = null; trocar(n, .2); }; window.__acaoClip = (c) => levantaEDanca(9, c); window.__dbg = () => { const v = new THREE.Vector3(), h = new THREE.Vector3(); tio.ossos.RightHand.getWorldPosition(v); tio.cabeca.getWorldPosition(h); return [v.toArray().map(x => x.toFixed(2)), h.toArray().map(x => x.toFixed(2)), gestoAtual && gestoAtual.nome]; }; window.__roupa = () => { try { return !!montaRoupaDiva(); } catch (e) { return 'erro: ' + e.message; } }; window.__bat = atualizaBatalha; window.__fala = receberFala;
+
+// ---------------- música de fundo (parte 2 da trilha), em loop e bem baixinha: ~30% do volume da voz
+// (a voz sai com ganho e compressor; a música já vem alta, então 0.3 no elemento fica perto de 30% da fala)
+const MUSICA_VOL = Math.max(0, Math.min(1, parseFloat(qs.get('musica') ?? '0.3')));
+const musica = { el: null, v: 0, tocando: false };
+setInterval(() => {
+  if (MUSICA_VOL <= 0 || window.DEMO) return; // no teste fica sem música
+  const deve = pronto && temVoz;
+  if (deve && !musica.tocando) {
+    if (!musica.el) { musica.el = new Audio('sons/musica.mp3'); musica.el.loop = true; musica.el.preload = 'auto'; musica.el.volume = 0; }
+    musica.tocando = true; musica.el.play().catch(() => { musica.tocando = false; });
+  }
+  if (!musica.el) return;
+  musica.v += ((deve ? MUSICA_VOL : 0) - musica.v) * .2; // entra e sai suave
+  musica.el.volume = Math.max(0, Math.min(1, musica.v));
+}, 250);
