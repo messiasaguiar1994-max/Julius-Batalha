@@ -1,0 +1,22 @@
+{
+  "name": "julius-em-batalha",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "sh build.sh"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "msedge-tts": "2.1.1",
+    "socket.io": "^4.8.4",
+    "tiktok-live-connector": "2.5.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "three": "^0.187.0"
+  }
+}

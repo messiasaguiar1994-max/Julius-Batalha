@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Julius em Batalha</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif; }
+  #palco { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; background: #1a1010; }
+  #cena canvas { display: block; }
+  #vinheta { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(20,5,10,.35) 100%); }
+  #carregando { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd38a; font-size: 22px; background: #1a1010; z-index: 5; text-align: center; padding: 20px; }
+  /* balão: faixinha pequena e discreta lá em cima (na batalha o espaço é curto) */
+  #balao { position: absolute; left: 0; top: 0; display: none; align-items: center; gap: calc(var(--u) * 1.2); max-width: 62%; padding: calc(var(--u) * .6) calc(var(--u) * 2) calc(var(--u) * .6) calc(var(--u) * .6); background: rgba(10,6,8,.32); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; z-index: 400; will-change: transform; box-sizing: border-box; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  #balao.entra { display: flex; animation: entra .3s ease-out both; }
+  #balao.sai { animation: sai .3s ease-in both; }
+  @keyframes entra { from { opacity: 0; translate: 0 calc(var(--u) * -2); } to { opacity: 1; translate: 0 0; } }
+  @keyframes sai { to { opacity: 0; } }
+  .b-topo { display: flex; align-items: center; gap: calc(var(--u) * 1); min-width: 0; }
+  #b-foto { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); flex: none; border-radius: 50%; object-fit: cover; background: #f59e0b; border: 1px solid rgba(255,255,255,.4); }
+  #b-nome { font: 700 calc(var(--u) * 2.6) 'Segoe UI', Arial, sans-serif; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--u) * 30); }
+  #b-perg { display: flex; align-items: center; font: 700 calc(var(--u) * 2.4) 'Segoe UI', Arial, sans-serif; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); white-space: nowrap; }
+  #b-resp { display: none; }
+  #balao.vip { border-color: rgba(251,191,36,.55); }
+  #balao.vip #b-nome:before { content: '👑 '; }
+  .presente-img { height: calc(var(--u) * 5); width: auto; vertical-align: middle; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .presente-qtd { font: 800 calc(var(--u) * 2.8) 'Segoe UI', sans-serif; color: #ffd34d; margin-left: calc(var(--u) * .6); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+  /* legenda (quando ele fala sozinho ou fala da batalha) */
+  #legenda { position: absolute; left: 6%; right: 6%; bottom: 19%; z-index: 300; text-align: center; color: #fff; font: 800 calc(var(--u) * 3.9) 'Segoe UI', Arial, sans-serif; line-height: 1.25; text-shadow: 0 0 calc(var(--u) * .6) #000, 0 calc(var(--u) * .3) calc(var(--u) * .6) #000; opacity: 0; transform: translateY(calc(var(--u) * 2)); transition: opacity .4s, transform .4s; pointer-events: none; }
+  #legenda.mostra { opacity: 1; transform: none; }
+  /* aviso rápido quando começa a batalha */
+  #faixa-batalha { position: absolute; left: 50%; top: 27%; z-index: 350; transform: translate(-50%, -50%) scale(.4); opacity: 0; pointer-events: none; text-align: center; white-space: nowrap; }
+  #faixa-batalha b { display: block; font-size: calc(var(--u) * 11); color: #ffd34d; -webkit-text-stroke: calc(var(--u) * .5) #3a0d2b; text-shadow: 0 calc(var(--u) * .8) 0 #3a0d2b; letter-spacing: 1px; }
+  #faixa-batalha span { display: inline-block; margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 5); color: #fff; background: #e11d48; border: calc(var(--u) * .5) solid #fff; border-radius: 999px; padding: calc(var(--u) * .6) calc(var(--u) * 3); }
+  #faixa-batalha.mostra { animation: faixa 3.2s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes faixa { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(-8deg); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05) rotate(-3deg); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-3deg); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3) rotate(-3deg); } }
+  /* novo seguidor */
+  #seguiu { position: absolute; top: 17%; left: 50%; z-index: 4; display: none; align-items: center; gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 1) calc(var(--u) * 2.6) calc(var(--u) * 1) calc(var(--u) * 1); background: linear-gradient(90deg, #f59e0b, #fbbf24); color: #1b1b1b; border: calc(var(--u) * .45) solid #1b1b1b; border-radius: 999px; font-size: calc(var(--u) * 2.9); white-space: nowrap; transform: translateX(-50%); }
+  #seguiu img { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); border-radius: 50%; border: calc(var(--u) * .4) solid #fff; object-fit: cover; background: #c2410c; }
+  #seguiu small { display: block; font: 700 calc(var(--u) * 2.1) 'Segoe UI', Arial, sans-serif; opacity: .85; }
+  #seguiu.mostra { display: flex; animation: segEntra .45s cubic-bezier(.2,1.5,.4,1) both, segSai .4s ease-in 3.3s both; }
+  @keyframes segEntra { from { opacity: 0; transform: translateX(-50%) translateY(calc(var(--u) * -4)) scale(.7); } to { opacity: 1; transform: translateX(-50%); } }
+  @keyframes segSai { to { opacity: 0; transform: translateX(-50%) translateY(calc(var(--u) * -3)); } }
+  #status { position: absolute; bottom: calc(var(--u) * 2); left: calc(var(--u) * 2); color: #fff; font: 600 calc(var(--u) * 2.4) Arial; background: rgba(0,0,0,.55); padding: 5px 9px; border-radius: 8px; transition: opacity 1s; z-index: 4; }
+  #status.ok { color: #86efac; }
+  /* tela inicial */
+  #inicio { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: linear-gradient(#3a0d2b, #b02e6a 55%, #f08a3c); }
+  .card { width: min(88vw, 420px); background: #fffaf0; border: 4px solid #1b1b1b; border-radius: 18px; padding: 22px; box-shadow: 8px 8px 0 #1b1b1b; font-family: 'Segoe UI', Arial, sans-serif; }
+  .card h1 { font-family: 'Arial Black', Arial; margin: 0 0 4px; font-size: 26px; color: #c2410c; }
+  .card p { margin: 0 0 16px; color: #444; }
+  .card label { display: block; font-weight: 700; margin: 12px 0 4px; }
+  .card small { color: #777; font-weight: 400; }
+  .card input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px; border: 3px solid #1b1b1b; border-radius: 10px; }
+  .card button { width: 100%; margin-top: 16px; font: 800 18px 'Arial Black', Arial; padding: 12px; border: 3px solid #1b1b1b; border-radius: 12px; cursor: pointer; box-shadow: 4px 4px 0 #1b1b1b; }
+  #btn-live { background: #e11d48; color: #fff; }
+  #btn-teste { background: #fde68a; color: #1b1b1b; }
+  /* botões do modo teste (nunca aparecem na live) */
+  #testes { position: absolute; left: 50%; bottom: calc(var(--u) * 6); transform: translateX(-50%); z-index: 500; display: flex; flex-wrap: wrap; gap: calc(var(--u) * .8); justify-content: center; width: 96%; }
+  #testes button { font: 700 calc(var(--u) * 2.4) 'Segoe UI', Arial, sans-serif; padding: calc(var(--u) * .9) calc(var(--u) * 1.4); border-radius: calc(var(--u) * 1.4); border: calc(var(--u) * .35) solid #1b1b1b; background: #fde68a; cursor: pointer; }
+  #testes button.b { background: #fbcfe8; }
+  #testes.mini button:not(:last-child) { display: none; }
+</style>
+</head>
+<body>
+<div id="palco">
+  <div id="cena"></div>
+  <div id="vinheta"></div>
+  <div id="balao"><div class="b-topo"><img id="b-foto" alt=""><span id="b-nome"></span></div><div id="b-perg"></div><div id="b-resp"></div></div>
+  <div id="legenda"></div>
+  <div id="faixa-batalha"><b>BATALHA!</b><span>VS</span></div>
+  <div id="seguiu"><img alt=""><div><span></span><small>agora é da família do tio ⭐</small></div></div>
+  <div id="status"></div>
+</div>
+<div id="carregando">Arrumando o quarto do tio…</div>
+<div id="inicio">
+  <div class="card">
+    <h1>Julius em Batalha</h1>
+    <p>O tio no quarto dele, conversando com o chat e enfrentando os oponentes nas batalhas da live.</p>
+    <label>@ do TikTok da live</label>
+    <input id="in-user" placeholder="ex: animacaobarata" autocomplete="off">
+    <label>ID da voz do Fish Audio <small>(opcional)</small></label>
+    <input id="in-voz" placeholder="cole aqui o ID da voz" autocomplete="off">
+    <button id="btn-live">CONECTAR NA LIVE</button>
+    <button id="btn-teste">MODO TESTE (sem live)</button>
+    <p style="margin:12px 0 0;font-size:11px;color:#888">Escrivaninha 3D: "Antique Office Desk" por Mkky (Sketchfab), licença CC-BY 4.0.</p>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js" onerror="window.io=undefined"></script>
+<script src="jogo.bundle.js"></script>
+</body>
+</html>
