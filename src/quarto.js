@@ -1,5 +1,5 @@
 // O quarto do Julius: estilo anos 80, tudo velho porque ele não joga nada fora.
-// Tudo é desenhado aqui mesmo (sem imagens de fora): parede, pôster de novela (inventada), fotos, objetos.
+// Quase tudo é desenhado aqui mesmo; as fotos da família e o pôster da novela vêm de public/img.
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -120,6 +120,32 @@ function foto(tipo) {
     g.fillStyle = '#5b4636'; g.font = 'italic 20px "Comic Sans MS", cursive'; g.textAlign = 'center';
     g.fillText({ casamento: 'Nosso casamento ♥', filhos: 'Meus 3 tesouros', excursao: 'Casa da sogra - 1989', praia: 'Bate-volta na praia', esposa: 'Minha patroa' }[tipo] || '', w / 2, h - 14);
   });
+}
+
+// foto de verdade (arquivo em public/img), com bordinha branca de foto revelada e legenda escrita à mão
+function fotoReal(url, legenda, W = 360, H = 290) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const desenha = (img) => {
+    const g = c.getContext('2d'); g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, W, H);
+    const X = 12, Y = 12, w = W - 24, h = H - (legenda ? 50 : 24);
+    if (img) { const k = Math.max(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k; g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.drawImage(img, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); g.restore(); }
+    else { g.fillStyle = '#d8cbb0'; g.fillRect(X, Y, w, h); }
+    g.fillStyle = 'rgba(200,150,60,.10)'; g.fillRect(X, Y, w, h); // leve amarelado de foto antiga
+    if (legenda) { g.fillStyle = '#5b4636'; g.font = 'italic 20px "Comic Sans MS", cursive'; g.textAlign = 'center'; g.fillText(legenda, W / 2, H - 15); }
+    tex.needsUpdate = true;
+  };
+  desenha(null);
+  const img = new Image(); img.onload = () => desenha(img); img.src = url;
+  return tex;
+}
+// pôster de verdade: imagem inteira, sem borda
+function posterReal(url) {
+  const c = document.createElement('canvas'); c.width = 541; c.height = 760;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = c.getContext('2d'); g.fillStyle = '#eee'; g.fillRect(0, 0, c.width, c.height);
+  const img = new Image(); img.onload = () => { const k = Math.max(c.width / img.width, c.height / img.height), iw = img.width * k, ih = img.height * k; g.drawImage(img, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); tex.needsUpdate = true; }; img.src = url;
+  return tex;
 }
 // tela da TV (desenhada a cada instante: novela ou a batalha)
 export function criaTelaTV() {
@@ -294,9 +320,9 @@ export function montaQuarto(scene, alturaAssento) {
   const teto = new THREE.Mesh(new THREE.PlaneGeometry(LARG, 5), mat(0xefe2c4)); teto.rotation.x = Math.PI / 2; teto.position.set(0, 3.1, 1); scene.add(teto);
 
   // parede do fundo: pôster da novela, fotos da família, relógio, janela
-  const poster = quadro(posterNovela(), .62, .87, 0x111111); poster.position.set(.62, 1.72, FUNDO + .02); poster.rotation.z = -.02; scene.add(poster);
-  const fotos = [['casamento', -.55, 2.02, .03], ['esposa', -.98, 1.62, -.04], ['filhos', -.42, 1.55, .02], ['excursao', -.9, 1.15, .03], ['praia', .02, 2.18, -.02]];
-  for (const [tipo, x, y, r] of fotos) { const f = quadro(foto(tipo), .34, .28); f.position.set(x, y, FUNDO + .02); f.rotation.z = r; scene.add(f); }
+  const poster = quadro(posterReal('img/poster-novela.jpg'), .62, .87, 0x111111); poster.position.set(.62, 1.72, FUNDO + .02); poster.rotation.z = -.02; scene.add(poster);
+  const fotos = [['familia-1', 'Jantar de domingo', -.55, 2.02, .03], ['familia-4', 'Na porta de casa', -.98, 1.62, -.04], ['familia-2', 'Meus tesouros', -.42, 1.55, .02], ['familia-3', 'Eu no meu trono', -.9, 1.15, .03], ['familia-5', 'Nosso bairro', .02, 2.18, -.02]];
+  for (const [arq, leg, x, y, r] of fotos) { const f = quadro(fotoReal(`img/${arq}.jpg`, leg), .36, .29); f.position.set(x, y, FUNDO + .02); f.rotation.z = r; scene.add(f); }
   const rel = relogio(); rel.position.set(-.08, 2.62, FUNDO + .02); scene.add(rel); q.relogio = rel;
   const jan = janela(); jan.position.set(1.62, 1.65, FUNDO + .01); scene.add(jan);
   // cadeira do Julius (o assento fica na altura certa do quadril sentado)
