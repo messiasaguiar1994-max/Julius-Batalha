@@ -20,13 +20,14 @@ export function criaStreamer({ ativo = true } = {}) {
   el.style.display = 'block'; if (nome) nome.style.display = 'flex';
   const corpo = el.querySelector('#st-corpo'), cabA = el.querySelector('#st-cabeca'), cabB = el.querySelector('#st-cabeca2');
   const luzes = new Map([[corpo, poeLuzes(corpo)], [cabA, poeLuzes(cabA)], [cabB, poeLuzes(cabB)]]);
-  for (const c of [corpo, cabA, cabB]) trocaFoto(c, luzes.get(c), 'aberto');
-  let expr = 'aberto', base = 'aberto', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
+  for (const c of [corpo, cabA, cabB]) trocaFoto(c, luzes.get(c), 'focado');
+  let expr = 'focado', base = 'focado', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
   const pisca = { prox: 2 + Math.random() * 3, ate: 0, dupla: false };
   const gesto = { prox: 3, tipo: null, t: 0, dur: 2, dir: 1 };
   let ult = 0, falando = false, nivel = 0, jogo = 0;
+  const olhadinha = { prox: 10 + Math.random() * 8, ate: 0 };
 
-  let corpoAtual = 'aberto';
+  let corpoAtual = 'focado';
   function mostra(n, instantaneo) { // troca a foto da cabeça com um esmaecido rápido (o piscar é instantâneo)
     const c = /focado/.test(n) ? 'focado' : 'aberto'; // o corpo/fundo acompanha o grupo de fotos (jogando ou olhando pra câmera)
     if (c !== corpoAtual) { corpoAtual = c; trocaFoto(corpo, luzes.get(corpo), c); }
@@ -48,8 +49,9 @@ export function criaStreamer({ ativo = true } = {}) {
   function anima(t, { dx = 0, dz = 0, jogando = false, nivelVoz = 0 } = {}) {
     const dt = Math.min(.1, t - (ult || t)); ult = t;
     jogo += ((jogando ? 1 : 0) - jogo) * Math.min(1, dt * 4);
-    // jogando: olha pra baixo, pro jogo (foto "focado"); parado: olha pra câmera
-    const nb = jogo > .5 ? 'focado' : 'aberto';
+    // quase sempre olhando pra baixo, pro Julius no jogo (foto "focado"); de vez em quando dá uma olhadinha rápida pra câmera
+    if (t > olhadinha.prox) { olhadinha.ate = t + 1.4 + Math.random() * 1.2; olhadinha.prox = t + 14 + Math.random() * 14; }
+    const nb = (t < olhadinha.ate && jogo < .3) ? 'aberto' : 'focado';
     if (nb !== base) { const era = expr === base; base = nb; if (era) { expr = base; piscando = false; mostra(base); } }
     if (expr !== base && t > exprAte) { expr = base; mostra(base); }
     nivel += ((falando ? Math.max(.25, nivelVoz) : 0) - nivel) * Math.min(1, dt * 10);
