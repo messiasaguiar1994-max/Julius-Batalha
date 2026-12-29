@@ -1,6 +1,6 @@
 // Streamer na bolinha do canto de cima (estilo webcam): pisca, respira, mexe a cabeça,
 // troca de expressão conforme o que acontece na live e mexe a cabeça junto quando "joga" com o Julius (W/A/S/D).
-const EXPR = ['aberto', 'fechado', 'sorriso', 'bravo', 'surpreso', 'desconfiado'];
+const EXPR = ['aberto', 'fechado', 'focado', 'focado_fechado', 'sorriso', 'bravo', 'surpreso', 'desconfiado'];
 const url = (n) => `url(img/streamer_${n}.webp)`;
 for (const n of EXPR) { const im = new Image(); im.src = `img/streamer_${n}.webp`; }
 
@@ -10,12 +10,15 @@ export function criaStreamer({ ativo = true } = {}) {
   el.style.display = 'block'; if (nome) nome.style.display = 'flex';
   const corpo = el.querySelector('#st-corpo'), cabA = el.querySelector('#st-cabeca'), cabB = el.querySelector('#st-cabeca2');
   const fones = el.querySelectorAll('.st-fone');
-  let expr = 'aberto', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
+  let expr = 'aberto', base = 'aberto', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
   const pisca = { prox: 2 + Math.random() * 3, ate: 0, dupla: false };
   const gesto = { prox: 3, tipo: null, t: 0, dur: 2, dir: 1 };
   let ult = 0, falando = false, nivel = 0, jogo = 0;
 
+  let corpoAtual = 'aberto';
   function mostra(n, instantaneo) { // troca a foto da cabeça com um esmaecido rápido (o piscar é instantâneo)
+    const c = /focado/.test(n) ? 'focado' : 'aberto'; // o corpo/fundo acompanha o grupo de fotos (jogando ou olhando pra câmera)
+    if (c !== corpoAtual) { corpoAtual = c; corpo.style.backgroundImage = url(c); }
     if (instantaneo) { frente.style.backgroundImage = url(n); return; }
     atras.style.backgroundImage = url(n); atras.style.transition = 'opacity .16s'; atras.style.opacity = 1;
     frente.style.transition = 'opacity .16s'; frente.style.opacity = 0;
@@ -23,7 +26,7 @@ export function criaStreamer({ ativo = true } = {}) {
   }
   // expressão por um tempo (depois volta pro normal)
   function reage(tipo, seg = 2.4) {
-    if (!EXPR.includes(tipo) || tipo === 'fechado') return;
+    if (!EXPR.includes(tipo) || /fechado|focado/.test(tipo)) return;
     const t = performance.now() / 1000;
     if (expr === tipo) { exprAte = Math.max(exprAte, t + seg); return; }
     expr = tipo; exprAte = t + seg; piscando = false; mostra(tipo);
@@ -33,8 +36,11 @@ export function criaStreamer({ ativo = true } = {}) {
   // dx: direção que o Julius anda (o streamer "joga" junto); nivelVoz: 0..1 quando ele fala
   function anima(t, { dx = 0, dz = 0, jogando = false, nivelVoz = 0 } = {}) {
     const dt = Math.min(.1, t - (ult || t)); ult = t;
-    if (expr !== 'aberto' && t > exprAte) { expr = 'aberto'; mostra('aberto'); }
     jogo += ((jogando ? 1 : 0) - jogo) * Math.min(1, dt * 4);
+    // jogando: olha pra baixo, pro jogo (foto "focado"); parado: olha pra câmera
+    const nb = jogo > .5 ? 'focado' : 'aberto';
+    if (nb !== base) { const era = expr === base; base = nb; if (era) { expr = base; piscando = false; mostra(base); } }
+    if (expr !== base && t > exprAte) { expr = base; mostra(base); }
     nivel += ((falando ? Math.max(.25, nivelVoz) : 0) - nivel) * Math.min(1, dt * 10);
     gesto.prox -= dt;
     if (gesto.prox <= 0 && !gesto.tipo && jogo < .3) {
@@ -60,8 +66,8 @@ export function criaStreamer({ ativo = true } = {}) {
     cabA.style.transform = tr; cabB.style.transform = tr;
     // pisca de vez em quando (às vezes duas vezes seguidas), só na expressão normal
     if (t > pisca.prox) { pisca.ate = t + .13; pisca.prox = pisca.dupla ? t + .28 : t + 2.2 + Math.random() * 4; pisca.dupla = !pisca.dupla && Math.random() < .2; }
-    const fecha = expr === 'aberto' && t < pisca.ate;
-    if (fecha !== piscando) { piscando = fecha; mostra(fecha ? 'fechado' : 'aberto', true); }
+    const fecha = expr === base && t < pisca.ate;
+    if (fecha !== piscando) { piscando = fecha; mostra(fecha ? (base === 'focado' ? 'focado_fechado' : 'fechado') : base, true); }
     for (const fo of fones) fo.style.opacity = (.15 + Math.min(1, nivel) * .5 + .08 * Math.sin(t * 2)).toFixed(2);
   }
   return { anima, reage, fala, ativo: true };

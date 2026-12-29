@@ -758,7 +758,7 @@ function loop() {
     if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
     controleTeclado(dt, now);
-    streamer.anima(t, { dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || now - ultimoControle < 1200 });
+    streamer.anima(t, { dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || pulando || (tio.estado === 'dancando' && dancaManualAte > 0) || now - ultimoControle < 2500 });
     for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1);
     quarto.atualiza(dt, t, batalha);
     const [cp, cl] = alvoCamera(t), k = 1 - Math.exp(-dt * 1.6);

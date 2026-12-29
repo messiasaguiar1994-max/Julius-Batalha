@@ -63,7 +63,7 @@
   /* streamer: bolinha de webcam no canto de cima, à direita (pisca, respira, mexe a cabeça, faz caretas) */
   #streamer { position: absolute; right: calc(var(--u) * 2); top: calc(var(--u) * 2); width: calc(var(--u) * 33); height: calc(var(--u) * 33); border-radius: 50%; overflow: hidden; background: #120b2a; border: calc(var(--u) * .8) solid #fff; box-shadow: 0 calc(var(--u) * .6) calc(var(--u) * 2) rgba(0,0,0,.45), 0 0 0 calc(var(--u) * .35) #7b5cff; box-sizing: border-box; z-index: 5; display: none; }
   #st-corpo, #st-cabeca, #st-cabeca2 { position: absolute; inset: 0; background: url(img/streamer_aberto.webp) 0 0 / 100% 100% no-repeat; }
-  #st-corpo { transform-origin: 50% 100%; will-change: transform; }
+  #st-corpo { transform-origin: 50% 100%; will-change: transform; transition: background-image .16s; }
   #st-cabeca, #st-cabeca2 { transform-origin: 50% 78%; will-change: transform, opacity; -webkit-mask-image: radial-gradient(ellipse 46% 54% at 50% 40%, #000 74%, transparent 100%); mask-image: radial-gradient(ellipse 46% 54% at 50% 40%, #000 74%, transparent 100%); }
   #st-cabeca2 { opacity: 0; }
   .st-fone { position: absolute; top: 30%; width: 12%; height: 28%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: 0; background: radial-gradient(closest-side, rgba(150,120,255,.9), rgba(120,90,255,0)); }
