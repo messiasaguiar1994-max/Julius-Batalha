@@ -13,9 +13,9 @@ const CFG = { usuario: (qs.get('user') || salvo.usuario || '').replace(/^@/, '')
 
 // ---------------- render (tela sempre vertical 9:16)
 // &leve=1: modo leve pra PC sem placa de vídeo (sem antisserrilhado, resolução interna menor, bolinha do streamer atualizada menos vezes)
-const LEVE = qs.get('leve') === '1';
+const LEVE2 = qs.get('leve') === '2', LEVE = qs.get('leve') === '1' || LEVE2; // leve=2: ultraleve (pra batalha no PC sem placa de vídeo)
 const renderer = new THREE.WebGLRenderer({ antialias: !LEVE, powerPreference: 'high-performance', preserveDrawingBuffer: qs.get('print') === '1' });
-const ESCALA_MAX = LEVE ? .8 : 1.5, ESCALA_MIN = LEVE ? .6 : .6;
+const ESCALA_MAX = LEVE2 ? .7 : LEVE ? .8 : 1.5, ESCALA_MIN = LEVE2 ? .55 : .6;
 let escala = Math.min(ESCALA_MAX, devicePixelRatio || 1); renderer.setPixelRatio(escala);
 const palco = document.getElementById('palco');
 let SW = 0, SH = 0;
@@ -90,6 +90,7 @@ carregaModelo((g) => {
   tio.acts.sentar.stop(); tio.obj.position.set(0, 0, CENTRO); sentar(.2);
   holofote(false); // a luz do holofote já nasce (apagada), senão a tela pisca quando ele veste a roupa
   try { montaRoupaDiva(); } catch (e) { relata('roupa: ' + e.message); }
+  if (LEVE2) simplificaCena();
   pronto = true;
   renderer.compile(scene, camera);
   document.getElementById('carregando').style.display = 'none';
@@ -395,6 +396,24 @@ async function fazAcao(a) {
   return Promise.resolve();
 }
 
+// ultraleve: o quarto e os objetos passam pra um material bem mais barato (Lambert, sem reflexo),
+// e o Julius continua com o material bonito (é ele que o público olha)
+function simplificaCena() {
+  const troca = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh) return;
+    const mats = [].concat(o.material);
+    const novos = mats.map((m) => {
+      if (!m || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return m;
+      if (troca.has(m)) return troca.get(m);
+      const n = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, depthWrite: m.depthWrite, vertexColors: m.vertexColors });
+      troca.set(m, n); return n;
+    });
+    o.material = Array.isArray(o.material) ? novos : novos[0];
+  });
+  console.log('ultraleve: ' + troca.size + ' materiais simplificados');
+}
+
 // ---------------- controle pelo teclado (o streamer "joga" com o Julius):
 // W/A/S/D (ou setas) anda pelo quarto, Espaço pula, Shift dança (aperta de novo pra trocar de dança)
 const teclas = new Set(); let ultimoControle = -1e9, pulando = false, dancaManualAte = 0, ultDancaManual = '';
@@ -480,7 +499,7 @@ function controleTeclado(dt, now) {
 }
 
 // ---------------- streamer da bolinha: reage ao que acontece (sem falar por enquanto)
-const streamer = criaStreamer({ ativo: qs.get('streamer') !== '0', leve: LEVE }); window.__streamer = streamer;
+const streamer = criaStreamer({ ativo: qs.get('streamer') !== '0', leve: LEVE, ultra: LEVE2 }); window.__streamer = streamer;
 function reacaoStreamer(f) {
   if (!streamer.ativo || !f) return;
   const r = Math.random(), sub = f.sub || '';
