@@ -1,0 +1,68 @@
+// Streamer na bolinha do canto de cima (estilo webcam): pisca, respira, mexe a cabeça,
+// troca de expressão conforme o que acontece na live e mexe a cabeça junto quando "joga" com o Julius (W/A/S/D).
+const EXPR = ['aberto', 'fechado', 'sorriso', 'bravo', 'surpreso', 'desconfiado'];
+const url = (n) => `url(img/streamer_${n}.webp)`;
+for (const n of EXPR) { const im = new Image(); im.src = `img/streamer_${n}.webp`; }
+
+export function criaStreamer({ ativo = true } = {}) {
+  const el = document.getElementById('streamer'), nome = document.getElementById('st-nome');
+  if (!el || !ativo) return { anima() {}, reage() {}, fala() {}, ativo: false };
+  el.style.display = 'block'; if (nome) nome.style.display = 'flex';
+  const corpo = el.querySelector('#st-corpo'), cabA = el.querySelector('#st-cabeca'), cabB = el.querySelector('#st-cabeca2');
+  const fones = el.querySelectorAll('.st-fone');
+  let expr = 'aberto', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
+  const pisca = { prox: 2 + Math.random() * 3, ate: 0, dupla: false };
+  const gesto = { prox: 3, tipo: null, t: 0, dur: 2, dir: 1 };
+  let ult = 0, falando = false, nivel = 0, jogo = 0;
+
+  function mostra(n, instantaneo) { // troca a foto da cabeça com um esmaecido rápido (o piscar é instantâneo)
+    if (instantaneo) { frente.style.backgroundImage = url(n); return; }
+    atras.style.backgroundImage = url(n); atras.style.transition = 'opacity .16s'; atras.style.opacity = 1;
+    frente.style.transition = 'opacity .16s'; frente.style.opacity = 0;
+    [frente, atras] = [atras, frente];
+  }
+  // expressão por um tempo (depois volta pro normal)
+  function reage(tipo, seg = 2.4) {
+    if (!EXPR.includes(tipo) || tipo === 'fechado') return;
+    const t = performance.now() / 1000;
+    if (expr === tipo) { exprAte = Math.max(exprAte, t + seg); return; }
+    expr = tipo; exprAte = t + seg; piscando = false; mostra(tipo);
+  }
+  function fala(on) { falando = !!on; }
+
+  // dx: direção que o Julius anda (o streamer "joga" junto); nivelVoz: 0..1 quando ele fala
+  function anima(t, { dx = 0, dz = 0, jogando = false, nivelVoz = 0 } = {}) {
+    const dt = Math.min(.1, t - (ult || t)); ult = t;
+    if (expr !== 'aberto' && t > exprAte) { expr = 'aberto'; mostra('aberto'); }
+    jogo += ((jogando ? 1 : 0) - jogo) * Math.min(1, dt * 4);
+    nivel += ((falando ? Math.max(.25, nivelVoz) : 0) - nivel) * Math.min(1, dt * 10);
+    gesto.prox -= dt;
+    if (gesto.prox <= 0 && !gesto.tipo && jogo < .3) {
+      const tipos = ['olha', 'olha', 'inclina', 'acena', 'ajeita'];
+      gesto.tipo = tipos[Math.floor(Math.random() * tipos.length)]; gesto.t = 0;
+      gesto.dir = Math.random() < .5 ? -1 : 1; gesto.dur = 1.6 + Math.random() * 1.6; gesto.prox = 3.5 + Math.random() * 4.5;
+    }
+    let gx = 0, gy = 0, gr = 0, cr = 0;
+    if (gesto.tipo) {
+      gesto.t += dt; const k = Math.min(1, gesto.t / gesto.dur), env = Math.sin(Math.PI * k);
+      if (gesto.tipo === 'olha') { gx = gesto.dir * 1.4 * env; gr = gesto.dir * 1.2 * env; }
+      else if (gesto.tipo === 'inclina') gr = gesto.dir * 3 * env;
+      else if (gesto.tipo === 'acena') gy = Math.max(0, Math.sin(k * Math.PI * 4)) * 1.1 * (1 - k);
+      else if (gesto.tipo === 'ajeita') { cr = gesto.dir * .8 * env; gy = -.6 * env; }
+      if (k >= 1) gesto.tipo = null;
+    }
+    // jogando: cabeça um pouco pra frente (concentrado) e acompanhando o lado que o Julius anda
+    gx += dx * 1.6 * jogo; gr += dx * 2.2 * jogo; gy += (.8 + dz * .6) * jogo;
+    const quieto = Math.sin(t * .45) * .8 + Math.sin(t * 1.13) * .35, fl = falando ? Math.sin(t * 2.4) * 1.1 * Math.min(1, nivel + .2) : 0;
+    const resp = (Math.sin(t * 1.55) + 1) / 2, balanco = Math.sin(t * .37) * .45 + cr;
+    corpo.style.transform = `rotate(${balanco.toFixed(2)}deg) scale(${(1 + resp * .01).toFixed(4)}, ${(1 + resp * .024).toFixed(4)})`;
+    const tr = `translate(${(gx + Math.sin(t * .31) * .5 + balanco * .9).toFixed(2)}%, ${(-resp * 1.5 + gy).toFixed(2)}%) rotate(${(quieto + fl + gr + balanco * .6).toFixed(2)}deg)`;
+    cabA.style.transform = tr; cabB.style.transform = tr;
+    // pisca de vez em quando (às vezes duas vezes seguidas), só na expressão normal
+    if (t > pisca.prox) { pisca.ate = t + .13; pisca.prox = pisca.dupla ? t + .28 : t + 2.2 + Math.random() * 4; pisca.dupla = !pisca.dupla && Math.random() < .2; }
+    const fecha = expr === 'aberto' && t < pisca.ate;
+    if (fecha !== piscando) { piscando = fecha; mostra(fecha ? 'fechado' : 'aberto', true); }
+    for (const fo of fones) fo.style.opacity = (.15 + Math.min(1, nivel) * .5 + .08 * Math.sin(t * 2)).toFixed(2);
+  }
+  return { anima, reage, fala, ativo: true };
+}

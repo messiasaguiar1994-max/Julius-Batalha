@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { montaQuarto } from './quarto.js';
 import { criaDemo } from './demo.js';
 import { montaBoca } from './boca.js';
+import { criaStreamer } from './streamer.js';
 
 // ---------------- configuração (URL > localStorage)
 const qs = new URLSearchParams(location.search);
@@ -449,6 +450,25 @@ function controleTeclado(dt, now) {
   }
 }
 
+// ---------------- streamer da bolinha: reage ao que acontece (sem falar por enquanto)
+const streamer = criaStreamer({ ativo: qs.get('streamer') !== '0' }); window.__streamer = streamer;
+function reacaoStreamer(f) {
+  if (!streamer.ativo || !f) return;
+  const r = Math.random(), sub = f.sub || '';
+  if (f.acao === 'diva' || (f.tipo === 'presente' && (f.qtd || 1) >= 10)) return streamer.reage('surpreso', 3);
+  if (f.tipo === 'presente' || f.tipo === 'chegada') return streamer.reage('sorriso', 2.6);
+  if (f.tipo === 'batalha') {
+    if (/perdendo|perdeu/.test(sub)) return streamer.reage(r < .7 ? 'bravo' : 'desconfiado', 3);
+    if (/ganh/.test(sub)) return streamer.reage('sorriso', 3);
+    if (sub === 'inicio' || sub === 'final') return streamer.reage('surpreso', 2.2);
+    if (sub === 'provoca' && r < .6) return streamer.reage('sorriso', 2.4);
+    return;
+  }
+  // conversa normal: às vezes ele olha de lado, desconfiado das pão-durices do Julius, ou ri por baixo da máscara
+  if (r < .22) setTimeout(() => streamer.reage('desconfiado', 2.2), 900 + Math.random() * 1500);
+  else if (r < .4) setTimeout(() => streamer.reage('sorriso', 2), 1200 + Math.random() * 1800);
+}
+
 // ---------------- roupa de "diva": macacão vira vestido rosa + peruca loira + saia rodada
 let roupaDiva = null;
 function fazPeruca(hp, topo) {
@@ -659,6 +679,7 @@ async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true; tocandoDesde = performance.now();
   const f = fila.shift();
+  reacaoStreamer(f);
   // balão: só nos comentários, agrados e chegadas (falando sozinho ou na batalha é só a voz, com a legenda embaixo)
   // comentário: sem balão (a tela fica limpa na batalha); ele responde chamando a pessoa pelo nome e a resposta sai na legenda
   const comBalao = f.tipo === 'presente' || f.tipo === 'chegada';
@@ -737,6 +758,7 @@ function loop() {
     if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
     controleTeclado(dt, now);
+    streamer.anima(t, { dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || now - ultimoControle < 1200 });
     for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1);
     quarto.atualiza(dt, t, batalha);
     const [cp, cl] = alvoCamera(t), k = 1 - Math.exp(-dt * 1.6);
