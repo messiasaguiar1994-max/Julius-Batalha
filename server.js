@@ -61,7 +61,7 @@ app.get('/audio/:id', (req, res) => {
   res.set('Content-Type', 'audio/mpeg'); res.set('Cache-Control', 'no-store'); res.send(a.buf);
 });
 setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audios) if (v.t < t) audios.delete(k); }, 60e3);
-app.get('/saude', (_q, res) => res.json({ ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
+app.get('/saude', (_q, res) => res.json({ diego: STREAMER_VOICE_ID ? 'fish ' + STREAMER_VOICE_ID.slice(0, 6) + '…' : 'sem voz (STREAMER_VOICE_ID vazio)', ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- utilidades
 const sorteia = (a) => a[Math.floor(Math.random() * a.length)];
