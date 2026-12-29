@@ -48,7 +48,7 @@ function carregaModelo(ok, erro) {
       const bin = atob(txt.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       L.parse(u8.buffer, '', ok, erro);
     }).catch(erro);
-  } else L.load(window.MODELO || 'models/tio.glb', ok, undefined, erro);
+  } else L.load(window.MODELO || (LEVE2 ? 'models/tio_leve.glb' : 'models/tio.glb'), ok, undefined, erro);
 }
 carregaModelo((g) => {
   const root = g.scene;
@@ -249,7 +249,7 @@ async function carregaMesa() {
   const erro = (e) => relata('escrivaninha: ' + (e?.message || e));
   const L = new GLTFLoader();
   if (window.MESA_B64) fetch(window.MESA_B64).then(r => r.text()).then(txt => { const bin = atob(txt.trim()), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); L.parse(u8.buffer, '', ok, erro); }).catch(erro);
-  else L.load('models/escrivaninha.glb', ok, undefined, erro);
+  else L.load(LEVE2 ? 'models/escrivaninha_leve.glb' : 'models/escrivaninha.glb', ok, undefined, erro);
 }
 // anda até o meio do tapete (longe da mesa e da cadeira) e depois volta de costas
 const FRENTE = 1.0;
