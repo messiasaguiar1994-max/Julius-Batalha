@@ -2,6 +2,7 @@
 // Serve só para ver o visual e as reações. Na live de verdade quem decide as falas é o servidor (com IA e voz do Fish).
 import { MONOLOGOS, TOSSE, BOXE, CHAMA_DANCA, BATALHA_PRONTA, AGRADO_BATALHA, AGRADO_NORMAL } from '../falas-quarto.js';
 import FRASES from '../frases.js';
+import { AGRADECE_DIEGO, AGRADECE_DIEGO_VARIOS, REACOES_DIEGO, PUXA_DIEGO } from '../diego.js';
 
 const pilhas = {};
 function daPilha(k, l) { let p = pilhas[k]; if (!p || !p.length) p = pilhas[k] = l.map((_, i) => i).sort(() => Math.random() - .5); return l[p.shift()]; }
@@ -17,6 +18,7 @@ const COMENT = [
 export function criaDemo({ receberFala, atualizaBatalha, setStatus }) {
   const bat = { ativa: false, oponente: '', eu: 0, eles: 0, estado: 'empate', fimEm: 0 };
   let kc = 0, ultimaDiva = 0, ultimaDanca = 0, timerFinal = null;
+  const diego = (resposta, sub) => fala({ tipo: 'streamer', sub, nome: 'Diego', resposta });
   const fala = (f) => receberFala({ id: Math.random().toString(36).slice(2), audio: null, batalha: { ...bat }, ...f });
   const op = () => 'Rainha';
   const batalha = (sub, acao) => fala({ tipo: 'batalha', sub, acao, resposta: daPilha('bp_' + sub, BATALHA_PRONTA[sub])(op()) });
@@ -40,9 +42,13 @@ export function criaDemo({ receberFala, atualizaBatalha, setStatus }) {
     if (bat.ativa) { bat.eu += { pequeno: 4, medio: 30, grande: 299, lendario: 2999, absurdo: 44999 }[nivel]; placar(bat.eu, bat.eles); }
     // o balão do agrado só aparece com a foto e o nome de UMA pessoa
     fala({ tipo: 'presente', nome: nomes[0].toLowerCase() + '_live', qtd, presenteImg: EMOJI[nivel], resposta, acao });
+    // o Diego agradece logo depois do tio, abençoando
+    const ns = nomes.slice(0, 3);
+    diego(ns.length > 1 ? daPilha('dav', AGRADECE_DIEGO_VARIOS)(juntaNomes(ns)) : daPilha('da', AGRADECE_DIEGO)(ns[0]), 'agradece');
   };
   const cmds = {
-    comentario: () => { const [n, normal, emBat] = COMENT[kc++ % COMENT.length]; fala({ tipo: 'comentario', nome: n, resposta: bat.ativa ? emBat : normal }); },
+    comentario: () => { const [n, normal, emBat] = COMENT[kc++ % COMENT.length]; fala({ tipo: 'comentario', nome: n, resposta: bat.ativa ? emBat : normal }); if (kc % 3 === 0) diego(daPilha('dr', REACOES_DIEGO), 'comenta'); },
+    diego_chat: () => diego(daPilha('dp', PUXA_DIEGO), 'puxa'),
     danca: () => { const ok = Date.now() - ultimaDanca > 60e3; if (ok) ultimaDanca = Date.now(); fala({ tipo: 'comentario', nome: 'Caio', acao: ok ? 'danca' : null, resposta: ok ? 'Dançar pra você, Caio? Bora! Essa é especialmente pra você!' : 'Calma, Caio! Acabei de dançar, deixa eu recuperar o fôlego e economizar a sola do chinelo.' }); },
     sozinho: () => fala({ tipo: 'monologo', acao: 'danca', resposta: daPilha('cd', CHAMA_DANCA) }),
     monologo: () => fala({ tipo: 'monologo', resposta: daPilha('mono', MONOLOGOS) }),

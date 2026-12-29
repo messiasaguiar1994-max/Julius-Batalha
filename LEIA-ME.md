@@ -53,3 +53,7 @@ As falas prontas ficam em `falas-quarto.js` e a personalidade em `textos.js`.
 ## Música de fundo
 Toca a parte 2 da trilha (`public/sons/musica.mp3`) em loop, bem baixinha (~30% da voz).
 Para mudar o volume, acrescente `?musica=0.2` (mais baixo) ou `?musica=0.4` (mais alto) no endereço. `?musica=0` desliga.
+
+## Diego (o streamer da bolinha)
+- Voz: coloque o ID da voz do Fish Audio dele em `STREAMER_VOICE_ID` (Render → Environment). Sem isso ele fala com a voz do navegador.
+- Ele agradece os agrados logo depois do tio (com o nome e uma bênção), comenta as tiradas do tio a cada 3 respostas (`DIEGO_A_CADA`), responde quem fala com ele no chat ("Diego...") e às vezes puxa conversa quando o chat está quieto.

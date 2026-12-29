@@ -9,6 +9,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import FRASES_AGRADECE from './frases.js';
 import { PERSONA, BORDOES, ABERTURAS_GRANDE, VERBOS_PRESENTE, FECHA_AGRADECE, CHAMA_AGRADECE, ABERTURAS_PRESENTE, RE_SALVE, RECUSA_SALVE, ANGULOS_PRESENTE } from './textos.js';
 import { MONOLOGOS, TOSSE, BOXE, CHAMA_DANCA, BATALHA_PRONTA, AGRADO_BATALHA, AGRADO_NORMAL } from './falas-quarto.js';
+import { DIEGO_NOME, PERSONA_DIEGO, AGRADECE_DIEGO, AGRADECE_DIEGO_VARIOS, REACOES_DIEGO, PUXA_DIEGO, FALA_COM_DIEGO } from './diego.js';
 
 const PORT = process.env.PORT || 3000;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
@@ -20,6 +21,9 @@ const FISH_MODEL = process.env.FISH_MODEL || 's2.1-pro-free';
 const FISH_VOICE_ID = process.env.FISH_VOICE_ID || '';
 const EDGE_VOICE = process.env.EDGE_VOICE || 'pt-BR-AntonioNeural';
 const EULER_API_KEY = process.env.EULER_API_KEY || '';
+const STREAMER_VOICE_ID = (process.env.STREAMER_VOICE_ID || '').trim(); // voz do Diego (Fish Audio)
+const DIEGO_A_CADA = Math.max(1, Number(process.env.DIEGO_A_CADA || 3)); // o Diego comenta a cada N respostas do tio
+const PERSONA_TIO = PERSONA + `\nO DIEGO é o streamer que aparece na bolinha lá em cima (boné, máscara preta, fone com luz roxa): é ele que controla você nas batalhas de live, rapaz educado e gente boa. SÓ fale dele se alguém perguntar ou se ele falar com você; aí trate ele como um sobrinho querido que vive te zoando por ser econômico.`;
 const MONOLOGO_SEG = Number(process.env.MONOLOGO_SEG || 35); // segundos de silêncio até ele falar sozinho (0 desliga)
 const DANCA_SOZINHO_SEG = Number(process.env.DANCA_SOZINHO_SEG || 150); // de quanto em quanto tempo ele levanta e dança sozinho pra animar
 const PROVOCA_SEG = Number(process.env.PROVOCA_SEG || 40); // na batalha: segundos de silêncio até ele provocar o oponente
@@ -121,11 +125,11 @@ const valorDosPresentes = new Map(); // lista de todos os agrados da live (id �
 const juntaNomes = (l) => l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
 
 // ---------------- inteligência (OpenAI ou Gemini); sem chave, usa frases prontas
-async function chamaIA(pedido, maxTok = 150) {
+async function chamaIA(pedido, maxTok = 150, persona = PERSONA_TIO) {
   if (OPENAI_API_KEY) {
     for (const model of [...new Set([OPENAI_MODEL, 'gpt-4o-mini', 'gpt-4.1-mini'])]) {
       try {
-        const body = { model, messages: [{ role: 'system', content: PERSONA }, { role: 'user', content: pedido }], max_tokens: maxTok, temperature: .9 };
+        const body = { model, messages: [{ role: 'system', content: persona }, { role: 'user', content: pedido }], max_tokens: maxTok, temperature: .9 };
         const r = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST', headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify(body), signal: AbortSignal.timeout(12000),
@@ -141,7 +145,7 @@ async function chamaIA(pedido, maxTok = 150) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000),
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: PERSONA }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { maxOutputTokens: maxTok, temperature: .9, thinkingConfig: { thinkingBudget: 0 } } }),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: persona }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { maxOutputTokens: maxTok, temperature: .9, thinkingConfig: { thinkingBudget: 0 } } }),
       });
       if (!r.ok) throw new Error('Gemini ' + r.status + ' ' + (await r.text()).slice(0, 200));
       const j = await r.json(); const t = j.candidates?.[0]?.content?.parts?.map(p => p.text).join('').trim();
@@ -331,6 +335,7 @@ async function processa() {
       else { it.abertura = ''; it.fecho = daPilha('fecha', FECHA_AGRADECE)(n); }
       it.frase = daPilha('frases', FRASES_AGRADECE); // as 100+ frases acabam antes de alguma repetir
     }
+    if (it.tipo === 'diego') { await diegoResponde(it); sessao.ocupado = false; processa(); return; }
     let resposta;
     if (it.tipo === 'presente' && bat.ativa) {
       // na batalha tudo é acelerado: agradecimento curtinho; os agrados pequenos que estão esperando vão juntos numa fala só
@@ -339,6 +344,7 @@ async function processa() {
         const juntos = [it]; for (let k = sessao.fila.length - 1; k >= 0 && juntos.length < 4; k--) { const o = sessao.fila[k]; if (o.tipo === 'presente' && o.nivel === 'pequeno' && !juntos.some(j => j.nome === o.nome)) { juntos.push(o); sessao.fila.splice(k, 1); AGRADECIDO.set(o.nome, Date.now()); } }
         resposta = daPilha('ab_pequeno', AGRADO_BATALHA.pequeno)(juntaNomes(juntos.map(j => limpaNome(j.nome))));
         if (juntos.length > 1) console.log('  agradecendo juntos:', juntos.map(j => j.nome).join(', '));
+        it.juntos = juntos.map(j => j.nome);
       } else resposta = daPilha('ab_' + it.nivel, AGRADO_BATALHA[it.nivel])(limpaNome(it.nome), q);
     } else if (it.tipo === 'presente' && AGRADO_NORMAL[it.nivel]) resposta = daPilha('an_' + it.nivel, AGRADO_NORMAL[it.nivel])(limpaNome(it.nome), it.qtd > 1 ? `${it.qtd} de uma vez` : '');
     else resposta = it.pedidoSalve ? recusaSalve(it.nome) : it.tipo === 'presente' ? montaAgradece(it) : await respostaIA(it);
@@ -366,6 +372,9 @@ async function processa() {
     io.emit('fala', { id: randomUUID(), tipo: it.tipo, sub: it.sub || null, nome: it.nome, arroba: it.arroba || '', foto: it.foto || '', vip: !!it.vip, qtd: it.qtd || 1,
       pergunta: it.tipo === 'comentario' ? (it.textoTela || it.texto) : '', presenteImg: it.tipo === 'presente' ? (it.giftImg || 'img/coracao.png') : null,
       resposta, audio, acao: it.acao || null, batalha: estadoBatalha() });
+    // o Diego entra logo depois da fala do tio: agradece os agrados (abençoando) ou, de vez em quando, comenta a tirada
+    if (it.tipo === 'presente') await diegoAgradece(it.juntos || [it.nome]);
+    else if (it.tipo === 'comentario' || (it.tipo === 'batalha' && it.sub !== 'boxe') || it.tipo === 'monologo') await diegoContaResposta(it, resposta);
   } catch (e) { console.log('Erro na fala:', e.message); }
   sessao.ocupado = false;
   processa();
@@ -377,6 +386,7 @@ setInterval(() => {
   if (sessao.ocupado || sessao.fila.length || sessao.pendentes) return;
   if (Date.now() - sessao.ultimaFala < MONOLOGO_SEG * 1000) return;
   sessao.ultimaFala = Date.now();
+  if (Math.random() < .25) { diegoFala(daPilha('puxaDiego', PUXA_DIEGO), 'puxa'); return; } // às vezes é o Diego que puxa conversa com o chat
   if (DANCA_SOZINHO_SEG && Date.now() - sessao.ultimaDancaSozinho > DANCA_SOZINHO_SEG * 1000) {
     enfileira({ tipo: 'monologo', nome: '', texto: daPilha('chamaDanca', CHAMA_DANCA), dancar: true });
   } else if (++sessao.monologos % 3 === 0) enfileira({ tipo: 'monologo', nome: '', texto: daPilha('boxe', BOXE), boxe: true }); // luta boxe e pede o tep tep
@@ -401,10 +411,10 @@ async function vozEdge(texto, rapido) {
 const EMOCOES = ['[worried][anxious]', '[worried][stressed]', '[anxious][sighing]', '[worried][tired]', '[nervous][worried]'];
 function comEmocao(texto) { let t = sorteia(EMOCOES) + ' ' + texto; if (Math.random() < .35) t = '[sighing] ' + t; return t; }
 const EMOCOES_BATALHA = ['[excited][breathless]', '[excited][panting]', '[excited][in a hurry]'];
-async function vozFish(texto, voz, rapido) {
+async function vozFish(texto, voz, rapido, tags) {
   if (!FISH_API_KEY || !voz) return null;
   const pede = async (comVelocidade) => {
-    const corpo = { text: rapido ? sorteia(EMOCOES_BATALHA) + ' ' + texto : comEmocao(texto), reference_id: voz, format: 'mp3', mp3_bitrate: 64, latency: 'balanced', normalize: true };
+    const corpo = { text: tags !== undefined ? (tags ? tags + ' ' : '') + texto : rapido ? sorteia(EMOCOES_BATALHA) + ' ' + texto : comEmocao(texto), reference_id: voz, format: 'mp3', mp3_bitrate: 64, latency: 'balanced', normalize: true };
     if (comVelocidade) corpo.prosody = { speed: 1.18, volume: 0 };
     return fetch('https://api.fish.audio/v1/tts', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { Authorization: `Bearer ${FISH_API_KEY}`, 'Content-Type': 'application/json', model: FISH_MODEL }, body: JSON.stringify(corpo) });
   };
@@ -417,6 +427,67 @@ async function vozFish(texto, voz, rapido) {
   } catch (e) { console.log('Erro Fish:', e.message); return null; }
 }
 
+
+// ---------------- Diego (o streamer da bolinha)
+const diego = { desde: 0, ultimas: [], ultimoChat: 0, ultimaTroca: '', ocupado: false };
+const comeco2 = (t) => semAcento(String(t)).toLowerCase().replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+function paraDiego(nome, texto) { // comentário que fala com o Diego (no máximo 1 a cada 40 s, pra ele não roubar a cena do tio)
+  if (!FALA_COM_DIEGO.test(texto || '') || Date.now() - diego.ultimoChat < 40000) return false;
+  diego.ultimoChat = Date.now(); return true;
+}
+let edgeD = null;
+async function vozEdgeDiego(texto) {
+  try {
+    if (!edgeD) { edgeD = new MsEdgeTTS(); await edgeD.setMetadata(process.env.STREAMER_EDGE_VOICE || 'pt-BR-AntonioNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3); }
+    const { audioStream } = edgeD.toStream(texto.replace(/[<>&]/g, ' '), { rate: '+6%', pitch: '+10Hz' });
+    const chunks = [];
+    await new Promise((res, rej) => { audioStream.on('data', c => chunks.push(c)); audioStream.on('close', res); audioStream.on('end', res); audioStream.on('error', rej); setTimeout(() => rej(new Error('timeout')), 30000); });
+    const buf = Buffer.concat(chunks); if (buf.length < 500) throw new Error('áudio vazio');
+    return buf;
+  } catch (e) { console.log('Erro voz Microsoft (Diego):', e.message); try { edgeD?.close(); } catch { } edgeD = null; return null; }
+}
+async function diegoFala(txt, sub, animado) {
+  txt = semPresente(String(txt || '')).replace(/\[[^\]]*\]/g, '').replace(/^["“]|["”]$/g, '').replace(/^\s*diego\s*:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 220);
+  if (!txt) return;
+  let buf = STREAMER_VOICE_ID ? await vozFish(txt, STREAMER_VOICE_ID, false, animado ? '[happy]' : '') : null, qual = 'fish';
+  if (!buf) { buf = await vozEdgeDiego(txt); qual = 'microsoft'; }
+  let audio = null; if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
+  diego.ultimas.push(txt); if (diego.ultimas.length > 6) diego.ultimas.shift();
+  sessao.pendentes++; sessao.ultimaFala = Date.now();
+  console.log('Fala enviada: [Diego ' + sub + '] |', txt.slice(0, 80), '| voz:', buf ? qual : 'navegador');
+  io.emit('fala', { id: randomUUID(), tipo: 'streamer', sub, nome: DIEGO_NOME, resposta: txt, audio, batalha: estadoBatalha() });
+}
+// agradece logo depois do tio, abençoando; vários agrados juntos viram um agradecimento só
+async function diegoAgradece(nomes) {
+  // vários agrados em sequência: o Diego junta até 3 nomes e agradece uma vez só, depois do último tio
+  diego.pend = [...new Set([...(diego.pend || []), ...nomes.map(limpaNome).filter(Boolean)])];
+  if (diego.pend.length < 3 && sessao.fila.some(i => i.tipo === 'presente')) return;
+  const ns = diego.pend.slice(0, 3); diego.pend = [];
+  if (!ns.length) return;
+  const txt = ns.length > 1 ? daPilha('dAgrVarios', AGRADECE_DIEGO_VARIOS)(juntaNomes(ns)) : daPilha('dAgr', AGRADECE_DIEGO)(ns[0]);
+  await diegoFala(txt, 'agradece', true);
+}
+// a cada N respostas do tio, o Diego comenta (com IA; frase pronta se a IA falhar)
+async function diegoContaResposta(it, resposta) {
+  diego.ultimaTroca = `${it.tipo === 'comentario' ? limpaNome(it.nome) + ' comentou: "' + String(it.texto || '').slice(0, 140) + '"\n' : it.tipo === 'batalha' ? '(momento da batalha de live: ' + placarTexto() + ' contra ' + oponenteNome() + ')\n' : ''}O Tio Julius disse: "${String(resposta).slice(0, 220)}"`;
+  if (++diego.desde < DIEGO_A_CADA || diego.ocupado) return;
+  diego.desde = 0; diego.ocupado = true;
+  try {
+    let txt = await chamaIA(`${diego.ultimaTroca}\n\n${diego.ultimas.length ? 'Suas últimas falas (NÃO comece igual a nenhuma): ' + diego.ultimas.map(x => '"' + x + '"').join(' / ') + '\n' : ''}${bat.ativa ? 'Estão numa batalha de live: fale rapidinho e animado. ' : ''}Reaja agora, como o Diego, em UMA frase curta.`, 60, PERSONA_DIEGO);
+    const usados = diego.ultimas.map(comeco2);
+    if (!txt || txt.length > 180 || usados.includes(comeco2(txt))) { let k = 0; do { txt = daPilha('reacaoDiego', REACOES_DIEGO); } while (usados.includes(comeco2(txt)) && ++k < 6); }
+    await diegoFala(txt, 'comenta', /^\s*k{3,}/i.test(txt));
+  } catch (e) { console.log('Erro na fala do Diego:', e.message); }
+  diego.ocupado = false;
+}
+// alguém falou com o Diego no chat: ele mesmo responde (curtinho, educado)
+async function diegoResponde(it) {
+  const n = limpaNome(it.nome);
+  let txt = await chamaIA(`${n} falou com você no chat: "${String(it.texto || '').slice(0, 160)}"\nResponda ${n} pelo nome, em UMA frase curta (máx. 20 palavras), educado e gente boa. Se perguntarem quem você é: você é o Diego, o streamer que controla o Tio Julius nas batalhas.${bat.ativa ? ' Estão numa batalha agora: rapidinho.' : ''}`, 70, PERSONA_DIEGO);
+  if (!txt) txt = sorteia([`Opa, ${n}! Eu sou o Diego, quem controla o tio aqui. Tamo junto!`, `Salve, ${n}! Obrigado por tá aqui com a gente, Deus abençoe.`, `${n}, tô aqui, mano! Só cuidando pro tio não desligar a luz da live.`]);
+  if (!new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(txt)) txt = n + ', ' + txt.replace(/^([A-ZÀ-Ú])/, c => c.toLowerCase());
+  await diegoFala(txt, 'chat');
+}
 // ---------------- comentários
 const INTERVALO_DANCA = 60e3; // qualquer um pode pedir dança: no máximo 1 por minuto
 function itemComentario(nome, fotoUrl, texto) {
@@ -544,7 +615,7 @@ async function conectar(usuario) {
     console.log('Comentário:', nome, '→', texto);
     if (!comentarioOk(nome, texto)) return;
     if (Date.now() - (sessao.respondidos.get(nome) || 0) < 20000 || sessao.fila.some(i => i.nome === nome && i.tipo === 'comentario')) return;
-    enfileira(itemComentario(nome, foto(d.user), texto));
+    enfileira(paraDiego(nome, texto) ? { tipo: 'diego', nome, foto: foto(d.user), texto } : itemComentario(nome, foto(d.user), texto));
   });
   live.on(WebcastEvent.GIFT, (d) => {
     if (live !== esta) return;
@@ -631,6 +702,7 @@ io.on('connection', (s) => {
     if (Date.now() - (s.data.ultTeste || 0) < 800) return; s.data.ultTeste = Date.now();
     const q = String(o || '');
     if (q === 'comentario') { const [n, t] = TESTE_COMENT[kTeste++ % TESTE_COMENT.length]; enfileira(itemComentario(n, '', t)); }
+    else if (q === 'diego_chat') { if (Math.random() < .5) diegoFala(daPilha('puxaDiego', PUXA_DIEGO), 'puxa'); else enfileira({ tipo: 'diego', nome: 'lucas_gamer', foto: '', texto: 'Diego, quem é você?' }); }
     else if (q === 'danca') { sessao.ultimaDanca = 0; enfileira(itemComentario('dancinha_' + Math.floor(Math.random() * 90 + 10), '', 'dança aí tio!')); }
     else if (q === 'presente') enfileira({ tipo: 'presente', nome: 'bia_santos', foto: '', texto: 'Rose', valor: 3, qtd: 3, nivel: 'pequeno', tamanho: 'pequeno', giftImg: 'img/coracao.png' });
     else if (q.startsWith('ag_')) { const [nivel, valor, qtd, nome] = { ag_pequenos: ['pequeno', 1, 1, ''], ag_medio: ['medio', 30, 1, 'caio_rei'], ag_grande: ['grande', 299, 1, 'dona_neide'], ag_lendario: ['lendario', 2999, 1, 'patrao_do_pix'], ag_absurdo: ['absurdo', 44999, 1, 'milionario_23'] }[q] || [];

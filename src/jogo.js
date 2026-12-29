@@ -627,7 +627,8 @@ async function amplifica() {
 }
 let temVoz = true, somDaFala = true;
 function relata(t) { console.warn(t); try { window.__sock && window.__sock.emit('log', t); } catch { } }
-async function falarAudio(texto, audioUrl) {
+let diegoFalando = false;
+async function falarAudio(texto, audioUrl, ehDiego) {
   let dur = Math.max(2.5, texto.length / 14), fim, tocou = false;
   const done = new Promise(res => fim = res);
   const mudo = !somDaFala; if (mudo) audioUrl = null;
@@ -650,14 +651,14 @@ async function falarAudio(texto, audioUrl) {
     }
   }
   if (!tocou && !audioUrl && !mudo && 'speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.rate = batalha.ativa ? 1.3 : 1.02; u.pitch = .8; // na batalha: mais rápido
+    const u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; u.rate = ehDiego ? 1.08 : batalha.ativa ? 1.3 : 1.02; u.pitch = ehDiego ? 1.15 : .8; // na batalha: mais rápido
     const vs = speechSynthesis.getVoices().filter(v => /pt[-_]BR/i.test(v.lang));
     const v = vs.find(v => /antonio|daniel|ricardo|male|masculin/i.test(v.name) && !/female|feminin|maria|francisca|luciana/i.test(v.name)) || vs[0];
     if (v) u.voice = v;
     u.onend = () => fim(); u.onerror = () => fim(); speechSynthesis.cancel(); speechSynthesis.speak(u); tocou = true;
   }
   const t0 = performance.now(); let ultimo = -1;
-  const tick = () => { const k = Math.min(1, (performance.now() - t0) / (dur * 1000 * .92)); const nn = Math.ceil(texto.length * k); if (nn !== ultimo) { ultimo = nn; bResp.textContent = texto.slice(0, nn); bw = 0; } if (k < 1 && tio.falando) requestAnimationFrame(tick); };
+  const tick = () => { if (ehDiego) return; const k = Math.min(1, (performance.now() - t0) / (dur * 1000 * .92)); const nn = Math.ceil(texto.length * k); if (nn !== ultimo) { ultimo = nn; bResp.textContent = texto.slice(0, nn); bw = 0; } if (k < 1 && tio.falando) requestAnimationFrame(tick); };
   tick();
   const limite = new Promise(r => setTimeout(r, (dur + 6) * 1000));
   if (!tocou) setTimeout(() => fim(), dur * 1000);
@@ -679,6 +680,12 @@ async function tocarProxima() {
   if (tocando || !fila.length) return;
   tocando = true; tocandoDesde = performance.now();
   const f = fila.shift();
+  if (f.tipo === 'streamer') { // fala do Diego: só a voz dele (sem legenda nem balão), e a bolinha mexe com a voz
+    somDaFala = temVoz; diegoFalando = true; streamer.fala(true);
+    await falarAudio(f.resposta, f.audio, true);
+    diegoFalando = false; streamer.fala(false);
+    await espera(.5); if (f.onDone) f.onDone(); tocando = false; setTimeout(tocarProxima, 300); return;
+  }
   reacaoStreamer(f);
   // balão: só nos comentários, agrados e chegadas (falando sozinho ou na batalha é só a voz, com a legenda embaixo)
   // comentário: sem balão (a tela fica limpa na batalha); ele responde chamando a pessoa pelo nome e a resposta sai na legenda
@@ -758,7 +765,9 @@ function loop() {
     if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
     controleTeclado(dt, now);
-    streamer.anima(t, { dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || pulando || (tio.estado === 'dancando' && dancaManualAte > 0) || now - ultimoControle < 2500 });
+    let nivelDiego = 0;
+    if (diegoFalando && volume && !audioEl.paused) { volume.getByteTimeDomainData(_buf); let s = 0; for (let i = 0; i < _buf.length; i++) { const d = (_buf[i] - 128) / 128; s += d * d; } nivelDiego = Math.min(1, Math.sqrt(s / _buf.length) * 5.5); }
+    streamer.anima(t, { nivelVoz: nivelDiego, dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || pulando || (tio.estado === 'dancando' && dancaManualAte > 0) || now - ultimoControle < 2500 });
     for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1);
     quarto.atualiza(dt, t, batalha);
     const [cp, cl] = alvoCamera(t), k = 1 - Math.exp(-dt * 1.6);
@@ -792,7 +801,7 @@ function botoesTeste(sock) {
   if (document.getElementById('testes')) return;
   const box = document.createElement('div'); box.id = 'testes';
   const bt = (txt, cmd, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => cmd === 'mesa' ? (tio.estado === 'mesa' ? voltaDaMesa() : vaiPraMesa(Object.keys(POSES_MESA).filter(p => p !== ultPose)[Math.floor(Math.random() * 2)])) : sock.emit('teste', cmd); box.appendChild(b); };
-  bt('💬 Comentário', 'comentario'); bt('🌹 Agrado', 'presente'); bt('💃 Pedir dança', 'danca'); bt('🪑 Dança sozinho', 'sozinho'); bt('🤧 Tosse', 'tosse'); bt('🥊 Boxe + tep tep', 'boxe'); bt('🪵 Escrivaninha', 'mesa');
+  bt('💬 Comentário', 'comentario'); bt('🌹 Agrado', 'presente'); bt('💃 Pedir dança', 'danca'); bt('🪑 Dança sozinho', 'sozinho'); bt('🤧 Tosse', 'tosse'); bt('🥊 Boxe + tep tep', 'boxe'); bt('🪵 Escrivaninha', 'mesa'); bt('🎧 Diego fala', 'diego_chat');
   bt('⚔️ Começar batalha', 'b_inicio', 'b'); bt('😬 Perdendo', 'b_perdendo', 'b'); bt('😎 Virou', 'b_ganhando', 'b'); bt('🗯️ Provocar', 'b_provoca', 'b');
   bt('🌹x4 Pequenos', 'ag_pequenos'); bt('🍩 Médio', 'ag_medio'); bt('🦁 Grande', 'ag_grande'); bt('👑 Lendário', 'ag_lendario'); bt('🌌 Absurdo', 'ag_absurdo');
   bt('⏱️ Últimos seg.', 'b_final', 'b'); bt('🏆 Ganhou', 'b_ganhou', 'b'); bt('💄 Perdeu (prenda)', 'b_perdeu', 'b');
