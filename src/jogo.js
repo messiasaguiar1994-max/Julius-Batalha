@@ -401,7 +401,31 @@ addEventListener('keydown', (e) => {
   if (TECLAS_ANDAR[e.code]) { teclas.add(e.code); e.preventDefault(); ultimoControle = performance.now(); }
   else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pula(); }
   else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (!e.repeat) dancaTeclado(); }
+  else if (e.code === 'KeyP' && !e.repeat) { piloto.ativo = !piloto.ativo; piloto.alvo = null; setStatus(piloto.ativo ? 'Piloto automático LIGADO (P desliga)' : 'Piloto automático desligado (P liga)', true); }
 });
+// piloto automático (&piloto=1 ou tecla P): parece que o Diego está jogando sozinho — o tio dá umas voltinhas
+// pelo carpete, às vezes pula ou dança, e sempre para de frente pra câmera pra falar com o chat
+const piloto = { ativo: qs.get('piloto') === '1', prox: performance.now() + 6000, alvo: null, ultDanca: 0 };
+function pilotoDir(now) {
+  if (!piloto.ativo || teclas.size) { piloto.alvo = null; return null; }
+  const p = tio.obj.position;
+  if (piloto.alvo) {
+    const dx = piloto.alvo.x - p.x, dz = piloto.alvo.z - p.z, d = Math.hypot(dx, dz);
+    if (d < .08 || now > piloto.alvo.ate || !['controle', 'sentado'].includes(tio.estado)) {
+      piloto.alvo = null; piloto.prox = now + 7000 + Math.random() * 9000;
+      const r = Math.random();
+      if (r < .22) setTimeout(pula, 250);
+      else if (r < .34 && now - piloto.ultDanca > 90000 && !tio.falando) { piloto.ultDanca = now; setTimeout(dancaTeclado, 400); }
+      return null;
+    }
+    return [dx / d, dz / d];
+  }
+  if (now < piloto.prox || tio.estado !== 'sentado' || tio.falando || tocando || fila.length) return null;
+  const fundo = mesaInfo ? mesaInfo.frente + .4 : -.45;
+  let x, z, k = 0; do { x = (Math.random() * 2 - 1) * 1.05; z = fundo + Math.random() * (1.0 - fundo); k++; } while (Math.hypot(x - p.x, z - p.z) < .5 && k < 8);
+  piloto.alvo = { x, z, ate: now + 3500 };
+  return null;
+}
 addEventListener('keyup', (e) => teclas.delete(e.code));
 addEventListener('blur', () => teclas.clear());
 const livreParaControle = () => ['sentado', 'controle', 'dancando'].includes(tio.estado);
@@ -426,11 +450,12 @@ const VEL = 1.25, _dir = new THREE.Vector2();
 function controleTeclado(dt, now) {
   if (!pronto) return;
   _dir.set(0, 0); for (const k of teclas) { const d = TECLAS_ANDAR[k]; if (d) { _dir.x += d[0]; _dir.y += d[1]; } }
+  const pd = pilotoDir(now); if (pd) { _dir.set(pd[0], pd[1]); }
   const andando = _dir.lengthSq() > 0;
   // dança manual acaba sozinha depois de um tempo (fica parado onde está, de frente)
   if (tio.estado === 'dancando' && dancaManualAte && now > dancaManualAte && !andando) { dancaManualAte = 0; tio.estado = 'controle'; emPe(.5); }
   if (andando) {
-    ultimoControle = now;
+    if (teclas.size) ultimoControle = now; else piloto.andou = now;
     if (tio.estado === 'mesa') { voltaDaMesa(); return; } // desce da escrivaninha primeiro
     if (!livreParaControle()) return; // vestindo a roupa de diva ou andando sozinho: espera
     if (tio.estado !== 'controle') { tio.estado = 'controle'; gestoAtual = null; dancaManualAte = 0; }
@@ -770,7 +795,7 @@ function loop() {
     controleTeclado(dt, now);
     let nivelDiego = 0;
     if (diegoFalando && volume && !audioEl.paused) { volume.getByteTimeDomainData(_buf); let s = 0; for (let i = 0; i < _buf.length; i++) { const d = (_buf[i] - 128) / 128; s += d * d; } nivelDiego = Math.min(1, Math.sqrt(s / _buf.length) * 5.5); }
-    streamer.anima(t, { nivelVoz: nivelDiego, dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || pulando || (tio.estado === 'dancando' && dancaManualAte > 0) || now - ultimoControle < 2500 });
+    streamer.anima(t, { nivelVoz: nivelDiego, dx: _dir.x, dz: _dir.y, jogando: teclas.size > 0 || pulando || (tio.estado === 'dancando' && dancaManualAte > 0) || now - ultimoControle < 2500 || now - (piloto.andou || 0) < 2500 });
     for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1);
     quarto.atualiza(dt, t, batalha);
     const [cp, cl] = alvoCamera(t), k = 1 - Math.exp(-dt * 1.6);
