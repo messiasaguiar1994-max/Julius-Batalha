@@ -447,9 +447,10 @@ async function vozEdgeDiego(texto) {
   } catch (e) { console.log('Erro voz Microsoft (Diego):', e.message); try { edgeD?.close(); } catch { } edgeD = null; return null; }
 }
 async function diegoFala(txt, sub, animado) {
-  txt = semPresente(String(txt || '')).replace(/\[[^\]]*\]/g, '').replace(/^["“]|["”]$/g, '').replace(/^\s*diego\s*:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 220);
+  txt = semPresente(String(txt || '')).replace(/\b[kK]{2,}\b/g, 'hahaha').replace(/\b(rs){2,}\b/gi, 'hahaha').replace(/\[[^\]]*\]/g, '').replace(/^["“]|["”]$/g, '').replace(/^\s*diego\s*:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 220);
   if (!txt) return;
-  let buf = STREAMER_VOICE_ID ? await vozFish(txt, STREAMER_VOICE_ID, false, animado ? '[happy]' : '') : null, qual = 'fish';
+  const ri = /\b(ha\s*){2,}/i.test(txt); // risada de gente (o Fish ri de verdade com a marcação)
+  let buf = STREAMER_VOICE_ID ? await vozFish(txt, STREAMER_VOICE_ID, false, ri ? '[laughing]' : animado ? '[happy]' : '') : null, qual = 'fish';
   if (!buf) { buf = await vozEdgeDiego(txt); qual = 'microsoft'; }
   let audio = null; if (buf) { const id = randomUUID(); audios.set(id, { buf, t: Date.now() }); audio = '/audio/' + id; }
   diego.ultimas.push(txt); if (diego.ultimas.length > 6) diego.ultimas.shift();
@@ -476,7 +477,7 @@ async function diegoContaResposta(it, resposta) {
     let txt = await chamaIA(`${diego.ultimaTroca}\n\n${diego.ultimas.length ? 'Suas últimas falas (NÃO comece igual a nenhuma): ' + diego.ultimas.map(x => '"' + x + '"').join(' / ') + '\n' : ''}${bat.ativa ? 'Estão numa batalha de live: fale rapidinho e animado. ' : ''}Reaja agora, como o Diego, em UMA frase curta.`, 60, PERSONA_DIEGO);
     const usados = diego.ultimas.map(comeco2);
     if (!txt || txt.length > 180 || usados.includes(comeco2(txt))) { let k = 0; do { txt = daPilha('reacaoDiego', REACOES_DIEGO); } while (usados.includes(comeco2(txt)) && ++k < 6); }
-    await diegoFala(txt, 'comenta', /^\s*k{3,}/i.test(txt));
+    await diegoFala(txt, 'comenta');
   } catch (e) { console.log('Erro na fala do Diego:', e.message); }
   diego.ocupado = false;
 }

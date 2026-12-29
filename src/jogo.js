@@ -94,6 +94,7 @@ carregaModelo((g) => {
 
 function trocar(nome, fade = .4) {
   const novo = tio.acts[nome]; if (!novo) return;
+  tio.clipAtual = nome;
   for (const [k, a] of Object.entries(tio.acts)) { if (k === nome) continue; if (a.isRunning()) a.fadeOut(fade); else if (a.getEffectiveWeight() > 0) a.stop(); }
   novo.reset().setEffectiveWeight(1).fadeIn(fade).play();
 }
@@ -459,7 +460,7 @@ function controleTeclado(dt, now) {
     if (tio.estado === 'mesa') { voltaDaMesa(); return; } // desce da escrivaninha primeiro
     if (!livreParaControle()) return; // vestindo a roupa de diva ou andando sozinho: espera
     if (tio.estado !== 'controle') { tio.estado = 'controle'; gestoAtual = null; dancaManualAte = 0; }
-    const a = tio.acts.andar; if (a && (!a.isRunning() || a.getEffectiveWeight() < .5 || a.timeScale !== 1)) { trocar('andar', .25); a.timeScale = 1; }
+    const a = tio.acts.andar; if (a) { if (tio.clipAtual !== 'andar' || !a.isRunning()) trocar('andar', .25); a.timeScale = 1; } // só começa a caminhada uma vez (antes reiniciava todo quadro e ele deslizava)
     _dir.normalize();
     const p = tio.obj.position, fundo = mesaInfo ? mesaInfo.frente + .28 : -.55;
     p.x = Math.max(-1.25, Math.min(1.25, p.x + _dir.x * VEL * dt));
@@ -555,7 +556,7 @@ function montaRoupaDiva() {
   for (const p of peruca) p.userData.peruca = true;
   roupaDiva = { rosa, azul: m0.material.map, pecas: [...peruca, saia], alturaCabeca: topo - hp.y };
   for (const p of roupaDiva.pecas) p.visible = false;
-  ref.stop(); if (sent) sent.stop(); if (tio.estado === 'sentado') { const a = tio.acts.andar; a.reset().setEffectiveWeight(1).play(); a.time = 0; a.timeScale = 1e-4; }
+  ref.stop(); if (sent) sent.stop(); if (tio.estado === 'sentado') { const a = tio.acts.andar; a.reset().setEffectiveWeight(1).play(); a.time = 0; a.timeScale = 1e-4; tio.clipAtual = null; }
   return roupaDiva;
 }
 const _sk = new THREE.Vector3();
