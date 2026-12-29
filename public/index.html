@@ -68,6 +68,7 @@
   #st-boca { transform-origin: 50% 66%; will-change: transform; -webkit-mask-image: radial-gradient(ellipse 25% 15% at 50% 77%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 25% 15% at 50% 77%, #000 55%, transparent 100%); }
   .st-luz { position: absolute; inset: 0; background: 0 0 / 100% 100% no-repeat; pointer-events: none; opacity: 0; }
   .st-luz.on { mix-blend-mode: screen; }
+  #streamer.leve .st-luz.on { mix-blend-mode: normal; } #streamer.leve #st-corpo, #streamer.leve #st-cabeca, #streamer.leve #st-boca { will-change: auto; }
   #st-nome { position: absolute; right: calc(var(--u) * 2); width: calc(var(--u) * 33); top: calc(var(--u) * 33.5); display: none; justify-content: center; z-index: 6; pointer-events: none; font: 900 calc(var(--u) * 4.2) 'Arial Black', Arial, sans-serif; color: #fff; letter-spacing: .03em; text-shadow: 0 calc(var(--u) * .3) 0 #000, 0 0 calc(var(--u) * 1) rgba(0,0,0,.6); }
   #st-nome b { color: #ff3b3b; font-size: .6em; margin-right: .35em; align-self: center; animation: stpisca 1.4s infinite; }
   @keyframes stpisca { 50% { opacity: .25; } }

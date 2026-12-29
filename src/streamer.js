@@ -14,7 +14,7 @@ function trocaFoto(camada, luz, n) {
   luz.on.style.backgroundImage = url(n, '_luz'); luz.off.style.backgroundImage = url(n, '_apaga');
 }
 
-export function criaStreamer({ ativo = true } = {}) {
+export function criaStreamer({ ativo = true, leve = false } = {}) {
   const el = document.getElementById('streamer'), nome = document.getElementById('st-nome');
   if (!el || !ativo) return { anima() {}, reage() {}, fala() {}, ativo: false };
   el.style.display = 'block'; if (nome) nome.style.display = 'flex';
@@ -28,7 +28,11 @@ export function criaStreamer({ ativo = true } = {}) {
   function fala(on) { falando = !!on; }
   function reage() {} // (as caretas saíram: agora ele só tem o olho aberto e o piscar)
 
+  let ultCss = 0;
+  if (leve) el.classList.add('leve');
   function anima(t, { dx = 0, dz = 0, jogando = false, nivelVoz = 0 } = {}) {
+    if (leve && t - ultCss < 1 / 15) return; // modo leve: a bolinha mexe 15 vezes por segundo (gasta bem menos)
+    ultCss = t;
     const dt = Math.min(.1, t - (ult || t)); ult = t;
     jogo += ((jogando ? 1 : 0) - jogo) * Math.min(1, dt * 3);
     // voz: sobe e desce devagar (boca humana, nada de boneco de ventríloquo)

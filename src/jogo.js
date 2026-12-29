@@ -12,8 +12,11 @@ let salvo = {}; try { salvo = JSON.parse(localStorage.getItem('juliusBatalha') |
 const CFG = { usuario: (qs.get('user') || salvo.usuario || '').replace(/^@/, ''), voz: qs.get('voz') || salvo.voz || '', auto: qs.get('auto') === '1', demo: qs.get('demo') === '1' || !!window.DEMO };
 
 // ---------------- render (tela sempre vertical 9:16)
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: qs.get('print') === '1' });
-let escala = Math.min(1.5, devicePixelRatio || 1); renderer.setPixelRatio(escala);
+// &leve=1: modo leve pra PC sem placa de vídeo (sem antisserrilhado, resolução interna menor, bolinha do streamer atualizada menos vezes)
+const LEVE = qs.get('leve') === '1';
+const renderer = new THREE.WebGLRenderer({ antialias: !LEVE, powerPreference: 'high-performance', preserveDrawingBuffer: qs.get('print') === '1' });
+const ESCALA_MAX = LEVE ? .8 : 1.5, ESCALA_MIN = LEVE ? .6 : .6;
+let escala = Math.min(ESCALA_MAX, devicePixelRatio || 1); renderer.setPixelRatio(escala);
 const palco = document.getElementById('palco');
 let SW = 0, SH = 0;
 function medePalco() {
@@ -477,7 +480,7 @@ function controleTeclado(dt, now) {
 }
 
 // ---------------- streamer da bolinha: reage ao que acontece (sem falar por enquanto)
-const streamer = criaStreamer({ ativo: qs.get('streamer') !== '0' }); window.__streamer = streamer;
+const streamer = criaStreamer({ ativo: qs.get('streamer') !== '0', leve: LEVE }); window.__streamer = streamer;
 function reacaoStreamer(f) {
   if (!streamer.ativo || !f) return;
   const r = Math.random(), sub = f.sub || '';
@@ -807,7 +810,7 @@ function loop() {
   renderer.render(scene, camera);
   posicionaBalao();
   perf.n++; perf.t += dt;
-  if (perf.t > 2) { const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const alvo = fps < FPS_MAX * .75 ? Math.max(FPS_MAX < 60 ? .85 : .6, escala - .1) : fps > FPS_MAX * .96 && escala < Math.min(1.5, devicePixelRatio || 1) ? escala + .05 : escala; if (alvo !== escala) { escala = alvo; renderer.setPixelRatio(escala); } }
+  if (perf.t > 2) { const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const alvo = fps < FPS_MAX * .75 ? Math.max(LEVE ? ESCALA_MIN : FPS_MAX < 60 ? .85 : .6, escala - .1) : fps > FPS_MAX * .96 && escala < Math.min(ESCALA_MAX, devicePixelRatio || 1) ? escala + .05 : escala; if (alvo !== escala) { escala = alvo; renderer.setPixelRatio(escala); } }
 }
 loop();
 
