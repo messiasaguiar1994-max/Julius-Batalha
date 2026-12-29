@@ -2,14 +2,25 @@
 // troca de expressão conforme o que acontece na live e mexe a cabeça junto quando "joga" com o Julius (W/A/S/D).
 const EXPR = ['aberto', 'fechado', 'focado', 'focado_fechado', 'sorriso', 'bravo', 'surpreso', 'desconfiado'];
 const url = (n) => `url(img/streamer_${n}.webp)`;
-for (const n of EXPR) { const im = new Image(); im.src = `img/streamer_${n}.webp`; }
+for (const n of EXPR) for (const suf of ['', '_luz', '_apaga']) { const im = new Image(); im.src = `img/streamer_${n}${suf}.webp`; }
+// cada camada (corpo e as duas cabeças) leva por cima as luzinhas do fone daquela foto: acesa (brilho) e apagada
+function poeLuzes(camada) {
+  const on = document.createElement('i'), off = document.createElement('i');
+  on.className = 'st-luz on'; off.className = 'st-luz off'; camada.append(on, off);
+  return { on, off };
+}
+function trocaFoto(camada, luz, n) {
+  camada.style.backgroundImage = url(n);
+  luz.on.style.backgroundImage = `url(img/streamer_${n}_luz.webp)`; luz.off.style.backgroundImage = `url(img/streamer_${n}_apaga.webp)`;
+}
 
 export function criaStreamer({ ativo = true } = {}) {
   const el = document.getElementById('streamer'), nome = document.getElementById('st-nome');
   if (!el || !ativo) return { anima() {}, reage() {}, fala() {}, ativo: false };
   el.style.display = 'block'; if (nome) nome.style.display = 'flex';
   const corpo = el.querySelector('#st-corpo'), cabA = el.querySelector('#st-cabeca'), cabB = el.querySelector('#st-cabeca2');
-  const fones = el.querySelectorAll('.st-fone');
+  const luzes = new Map([[corpo, poeLuzes(corpo)], [cabA, poeLuzes(cabA)], [cabB, poeLuzes(cabB)]]);
+  for (const c of [corpo, cabA, cabB]) trocaFoto(c, luzes.get(c), 'aberto');
   let expr = 'aberto', base = 'aberto', exprAte = 0, frente = cabA, atras = cabB, piscando = false;
   const pisca = { prox: 2 + Math.random() * 3, ate: 0, dupla: false };
   const gesto = { prox: 3, tipo: null, t: 0, dur: 2, dir: 1 };
@@ -18,9 +29,9 @@ export function criaStreamer({ ativo = true } = {}) {
   let corpoAtual = 'aberto';
   function mostra(n, instantaneo) { // troca a foto da cabeça com um esmaecido rápido (o piscar é instantâneo)
     const c = /focado/.test(n) ? 'focado' : 'aberto'; // o corpo/fundo acompanha o grupo de fotos (jogando ou olhando pra câmera)
-    if (c !== corpoAtual) { corpoAtual = c; corpo.style.backgroundImage = url(c); }
-    if (instantaneo) { frente.style.backgroundImage = url(n); return; }
-    atras.style.backgroundImage = url(n); atras.style.transition = 'opacity .16s'; atras.style.opacity = 1;
+    if (c !== corpoAtual) { corpoAtual = c; trocaFoto(corpo, luzes.get(corpo), c); }
+    if (instantaneo) { trocaFoto(frente, luzes.get(frente), n); return; }
+    trocaFoto(atras, luzes.get(atras), n); atras.style.transition = 'opacity .16s'; atras.style.opacity = 1;
     frente.style.transition = 'opacity .16s'; frente.style.opacity = 0;
     [frente, atras] = [atras, frente];
   }
@@ -68,7 +79,11 @@ export function criaStreamer({ ativo = true } = {}) {
     if (t > pisca.prox) { pisca.ate = t + .13; pisca.prox = pisca.dupla ? t + .28 : t + 2.2 + Math.random() * 4; pisca.dupla = !pisca.dupla && Math.random() < .2; }
     const fecha = expr === base && t < pisca.ate;
     if (fecha !== piscando) { piscando = fecha; mostra(fecha ? (base === 'focado' ? 'focado_fechado' : 'fechado') : base, true); }
-    for (const fo of fones) fo.style.opacity = (.15 + Math.min(1, nivel) * .5 + .08 * Math.sin(t * 2)).toFixed(2);
+    // luzinhas do fone: piscam a cada 2 segundos (1 s acesas, 1 s apagadas, com uma rampinha); falando, brilham um pouco mais
+    const fase = (t % 2) / 2, rampa = .04;
+    const acesa = fase < .5 ? Math.min(1, fase / rampa) : Math.max(0, 1 - (fase - .5) / rampa);
+    const oOn = (acesa * (.35 + Math.min(1, nivel) * .4)).toFixed(2), oOff = (1 - acesa).toFixed(2);
+    for (const l of luzes.values()) { l.on.style.opacity = oOn; l.off.style.opacity = oOff; }
   }
   return { anima, reage, fala, ativo: true };
 }
