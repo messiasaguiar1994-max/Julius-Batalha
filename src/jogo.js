@@ -354,6 +354,7 @@ async function levantaEDanca(segundos = 9, clipe) {
   const c = clipe || (() => { const op = DANCAS.filter(d => d !== ultDanca && tio.acts[d]); return ultDanca = op[Math.floor(Math.random() * op.length)]; })();
   trocar(c, .7);
   await espera(segundos);
+  if (tio.estado !== 'dancando') return; // o streamer pegou o controle no meio da dança
   await voltaSentar();
 }
 // peruca loira + vestido rosa (quando está perdendo, virando, ou pagando a prenda)
@@ -387,6 +388,65 @@ async function fazAcao(a) {
   if (a === 'levanta') return levantaEDanca(6.5, tio.acts.idle1 ? 'idle1' : 'capoeira'); // começo da batalha: guarda de boxe!
   if (a === 'boxe') return levantaEDanca(8, tio.acts.idle1 ? 'idle1' : 'capoeira');     // "vamos lá gente, tep tep!" lutando boxe
   return Promise.resolve();
+}
+
+// ---------------- controle pelo teclado (o streamer "joga" com o Julius):
+// W/A/S/D (ou setas) anda pelo quarto, Espaço pula, Shift dança (aperta de novo pra trocar de dança)
+const teclas = new Set(); let ultimoControle = -1e9, pulando = false, dancaManualAte = 0, ultDancaManual = '';
+const TECLAS_ANDAR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+const ehCampo = (e) => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+addEventListener('keydown', (e) => {
+  if (ehCampo(e)) return;
+  if (TECLAS_ANDAR[e.code]) { teclas.add(e.code); e.preventDefault(); ultimoControle = performance.now(); }
+  else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pula(); }
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (!e.repeat) dancaTeclado(); }
+});
+addEventListener('keyup', (e) => teclas.delete(e.code));
+addEventListener('blur', () => teclas.clear());
+const livreParaControle = () => ['sentado', 'controle', 'dancando'].includes(tio.estado);
+function pula() {
+  if (!pronto || pulando || !livreParaControle()) return;
+  ultimoControle = performance.now();
+  if (tio.estado === 'dancando') { tio.estado = 'controle'; emPe(.2); }
+  if (tio.estado === 'sentado') { tio.estado = 'controle'; gestoAtual = null; }
+  pulando = true; const t0 = performance.now(), T = .62, H = .34;
+  anima(() => { const k = Math.min(1, (performance.now() - t0) / 1000 / T); tio.obj.position.y = Math.sin(k * Math.PI) * H; if (k >= 1) { tio.obj.position.y = 0; pulando = false; return false; } });
+}
+function dancaTeclado() {
+  if (!pronto || !livreParaControle()) return;
+  ultimoControle = performance.now();
+  const op = [...DANCAS, 'salsa', 'silly', 'cancan', 'maraschino'].filter(d => tio.acts[d] && d !== ultDancaManual && d !== ultDanca);
+  if (!op.length) return;
+  ultDancaManual = op[Math.floor(Math.random() * op.length)];
+  tio.estado = 'dancando'; gestoAtual = null; dancaManualAte = performance.now() + 20000;
+  tio.yaw = 0; trocar(ultDancaManual, .45);
+}
+const VEL = 1.25, _dir = new THREE.Vector2();
+function controleTeclado(dt, now) {
+  if (!pronto) return;
+  _dir.set(0, 0); for (const k of teclas) { const d = TECLAS_ANDAR[k]; if (d) { _dir.x += d[0]; _dir.y += d[1]; } }
+  const andando = _dir.lengthSq() > 0;
+  // dança manual acaba sozinha depois de um tempo (fica parado onde está, de frente)
+  if (tio.estado === 'dancando' && dancaManualAte && now > dancaManualAte && !andando) { dancaManualAte = 0; tio.estado = 'controle'; emPe(.5); }
+  if (andando) {
+    ultimoControle = now;
+    if (tio.estado === 'mesa') { voltaDaMesa(); return; } // desce da escrivaninha primeiro
+    if (!livreParaControle()) return; // vestindo a roupa de diva ou andando sozinho: espera
+    if (tio.estado !== 'controle') { tio.estado = 'controle'; gestoAtual = null; dancaManualAte = 0; }
+    const a = tio.acts.andar; if (a && (!a.isRunning() || a.getEffectiveWeight() < .5 || a.timeScale !== 1)) { trocar('andar', .25); a.timeScale = 1; }
+    _dir.normalize();
+    const p = tio.obj.position, fundo = mesaInfo ? mesaInfo.frente + .28 : -.55;
+    p.x = Math.max(-1.25, Math.min(1.25, p.x + _dir.x * VEL * dt));
+    p.z = Math.max(fundo, Math.min(1.2, p.z + _dir.y * VEL * dt));
+    const want = Math.atan2(_dir.x, _dir.y); let dy = Math.atan2(Math.sin(want - tio.yaw), Math.cos(want - tio.yaw));
+    tio.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 9 * dt);
+    tio.parouEm = 0;
+  } else if (tio.estado === 'controle') {
+    // soltou as teclas: para e vira de frente pra câmera; logo depois volta a conversar normal (estado "sentado" = em pé parado)
+    if (!tio.parouEm) { tio.parouEm = now; if (!pulando) emPe(.3); }
+    let dy = Math.atan2(Math.sin(-tio.yaw), Math.cos(-tio.yaw)); tio.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 7 * dt);
+    if (Math.abs(dy) < .02 && !pulando && now - tio.parouEm > 350) { tio.yaw = 0; tio.parouEm = 0; tio.estado = 'sentado'; tio.clipSentado = 'emPe'; }
+  }
 }
 
 // ---------------- roupa de "diva": macacão vira vestido rosa + peruca loira + saia rodada
@@ -670,12 +730,13 @@ function loop() {
     }
     aplicaPega(dt);
     if (tio.estado === 'sentado' && !tio.falando && !gestoAtual && now > proximaTrocaSentado) { tio.clipSentado = 'emPe'; proximaTrocaSentado = now + 12000 + Math.random() * 10000; }
-    if (tio.estado === 'sentado' && mesaInfo && !batalha.ativa && !tocando && !fila.length && now > proximaMesa) { const op = Object.keys(POSES_MESA).filter(p => p !== ultPose); vaiPraMesa(op[Math.floor(Math.random() * op.length)]); }
+    if (tio.estado === 'sentado' && mesaInfo && !batalha.ativa && !tocando && !fila.length && now > proximaMesa && now - ultimoControle > 90000) { const op = Object.keys(POSES_MESA).filter(p => p !== ultPose); vaiPraMesa(op[Math.floor(Math.random() * op.length)]); }
     if (tio.estado === 'mesa' && ((now > voltaMesaEm && !tocando) || batalha.ativa)) voltaDaMesa();
     if (tio.estado === 'sentado' && tio.ossos) { aplicaGesto(now); if (!tio.acts.idle) respira(now / 1000); }
     // cabeça acompanha a fala (balanço pequeno)
     if (tio.cabeca) { (tio.cabBase = tio.cabBase || new THREE.Quaternion()).copy(tio.cabeca.quaternion);
       if (tio.falando) { tio.cabeca.rotateX(Math.sin(now / 160) * .05); tio.cabeca.rotateY(Math.sin(now / 410) * .06); } }
+    controleTeclado(dt, now);
     for (let k = animadores.length - 1; k >= 0; k--) if (animadores[k](dt) === false) animadores.splice(k, 1);
     quarto.atualiza(dt, t, batalha);
     const [cp, cl] = alvoCamera(t), k = 1 - Math.exp(-dt * 1.6);
