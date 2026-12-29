@@ -735,8 +735,11 @@ function atualizaBatalha(b) {
 
 // ---------------- loop
 const clock = new THREE.Clock(); const perf = { n: 0, t: 0 };
+// &fps=30: desenha no máximo 30 quadros por segundo (o PC sem placa de vídeo aguenta a imagem nítida sem travar)
+const FPS_MAX = Math.max(15, Math.min(60, parseInt(qs.get('fps') || '60', 10) || 60)); let ultQuadro = 0;
 function loop() {
   requestAnimationFrame(loop);
+  if (FPS_MAX < 60) { const agora = performance.now(); if (agora - ultQuadro < 1000 / FPS_MAX - 3) return; ultQuadro = agora; }
   const dt = Math.min(clock.getDelta(), window.__DTMAX || .05), now = performance.now(), t = now / 1000;
   if (pronto) {
     tio.obj.rotation.set(0, tio.yaw, 0);
@@ -778,7 +781,7 @@ function loop() {
   renderer.render(scene, camera);
   posicionaBalao();
   perf.n++; perf.t += dt;
-  if (perf.t > 2) { const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const alvo = fps < 45 ? Math.max(.6, escala - .1) : fps > 58 && escala < Math.min(1.5, devicePixelRatio || 1) ? escala + .05 : escala; if (alvo !== escala) { escala = alvo; renderer.setPixelRatio(escala); } }
+  if (perf.t > 2) { const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const alvo = fps < FPS_MAX * .75 ? Math.max(FPS_MAX < 60 ? .85 : .6, escala - .1) : fps > FPS_MAX * .96 && escala < Math.min(1.5, devicePixelRatio || 1) ? escala + .05 : escala; if (alvo !== escala) { escala = alvo; renderer.setPixelRatio(escala); } }
 }
 loop();
 
