@@ -1,6 +1,7 @@
 // Servidor do "Julius em Batalha": lê a live (chat, agrados e BATALHAS), gera a resposta e a voz.
 // Projeto novo e separado do "Tio Julius no Bairro".
 import express from 'express';
+import { criarPages } from './github-pages.js';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { randomUUID } from 'crypto';
@@ -33,6 +34,9 @@ const LOGS = [];
 for (const k of ['log', 'warn', 'error']) { const o = console[k].bind(console); console[k] = (...a) => { try { LOGS.push(new Date().toISOString().slice(11, 19) + ' ' + a.map(x => typeof x === 'string' ? x : (x && x.message) || JSON.stringify(x)).join(' ').slice(0, 300)); if (LOGS.length > 300) LOGS.shift(); } catch { } o(...a); }; }
 const app = express();
 app.get('/estado', (_q, res) => res.json({ live: liveUser, conectado: !!live && !conectandoUser, ultimoEvento: new Date(ultimoEvento).toISOString(), telas: io.engine.clientsCount, fila: sessao.fila.length, batalha: estadoBatalha(), ultimoErro: sessao.ultimoErro || '', logs: LOGS.slice(-150) }));
+// arquivos pesados (modelos, música, imagens) saem de graça pelo GitHub Pages; se ele cair, saem daqui como antes
+const pages = criarPages('public', new URL('./public', import.meta.url).pathname, 'models/tio.glb', /^models\/.*\.json$/i);
+app.use((req, res, next) => { let rel = ''; try { rel = decodeURIComponent(req.path); } catch { } if ((req.method === 'GET' || req.method === 'HEAD') && pages.redirecionar(res, rel)) return; next(); });
 app.use(express.static('public', { maxAge: '1h', setHeaders: (res, arq) => { if (/\.(html|js)$/.test(arq)) res.setHeader('Cache-Control', 'no-cache'); } }));
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: '*' } });
@@ -61,7 +65,7 @@ app.get('/audio/:id', (req, res) => {
   res.set('Content-Type', 'audio/mpeg'); res.set('Cache-Control', 'no-store'); res.send(a.buf);
 });
 setInterval(() => { const t = Date.now() - 10 * 60e3; for (const [k, v] of audios) if (v.t < t) audios.delete(k); }, 60e3);
-app.get('/saude', (_q, res) => res.json({ diego: STREAMER_VOICE_ID ? 'fish ' + STREAMER_VOICE_ID.slice(0, 6) + '…' : 'sem voz (STREAMER_VOICE_ID vazio)', ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
+app.get('/saude', (_q, res) => res.json({ githubPages: pages.ativo, diego: STREAMER_VOICE_ID ? 'fish ' + STREAMER_VOICE_ID.slice(0, 6) + '…' : 'sem voz (STREAMER_VOICE_ID vazio)', ok: true, ia: OPENAI_API_KEY ? 'openai' : GEMINI_API_KEY ? 'gemini' : 'frases prontas', fish: !!FISH_API_KEY }));
 
 // ---------------- utilidades
 const sorteia = (a) => a[Math.floor(Math.random() * a.length)];

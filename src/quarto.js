@@ -136,7 +136,7 @@ function fotoReal(url, legenda, W = 360, H = 290) {
     tex.needsUpdate = true;
   };
   desenha(null);
-  const img = new Image(); img.onload = () => desenha(img); img.src = url;
+  const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => desenha(img); img.src = url;
   return tex;
 }
 // pôster de verdade: imagem inteira, sem borda
@@ -144,7 +144,7 @@ function posterReal(url) {
   const c = document.createElement('canvas'); c.width = 540; c.height = 962;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const g = c.getContext('2d'); g.fillStyle = '#eee'; g.fillRect(0, 0, c.width, c.height);
-  const img = new Image(); img.onload = () => { const k = Math.max(c.width / img.width, c.height / img.height), iw = img.width * k, ih = img.height * k; g.drawImage(img, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); tex.needsUpdate = true; }; img.src = url;
+  const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => { const k = Math.max(c.width / img.width, c.height / img.height), iw = img.width * k, ih = img.height * k; g.drawImage(img, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); tex.needsUpdate = true; }; img.src = url;
   return tex;
 }
 // tela da TV (desenhada a cada instante: novela ou a batalha)
